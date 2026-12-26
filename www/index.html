@@ -833,7 +833,7 @@ html.dt .app.coll #dtbar .dtl span:last-child,html.dt .app.cmo #dtbar .dtl span:
 html.dt .app.coll #dtcol,html.dt .app.cmo #dtcol{left:76px}
 html.dt #dtcol{position:absolute;left:200px;top:24px;width:30px;height:30px;padding:4px;background:none;color:var(--mut);line-height:0}
 html.dt #dtcol svg{width:22px;height:22px}
-html.dt #dtme{position:absolute;right:15px;top:14px;display:flex;align-items:center;gap:10px;padding:5px 6px 5px 18px;border-radius:30px;background:var(--bg2);color:var(--tx);font-size:clamp(14px,1.45vw,19px);font-weight:600;max-width:clamp(150px,15vw,340px)}
+html.dt #dtme{position:absolute;right:15px;top:14px;display:flex;align-items:center;gap:10px;padding:5px 6px 5px 18px;border-radius:30px;background:var(--bg2);color:var(--tx);font-size:clamp(14px,1.45vw,19px);font-weight:600;max-width:clamp(150px,28vw,420px)}
 @media(max-width:1279px){html.dt #dtme{padding:5px 6px 5px 14px;gap:8px}}
 html.dt #dtme .dtn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.dt #dtme .av{width:38px;height:38px;font-size:16px;flex:none;box-shadow:0 0 0 2px var(--bg2),0 0 0 4px var(--accent,#7c3aed)}
@@ -10796,7 +10796,7 @@ var C=[
   function renderDiscSoon() { refreshBadge(); }
 
   // ---------- Red dot sa Live icon ----------
-  function setBadge(on) { document.querySelectorAll(".fm .lv").forEach(function (b) { b.classList.toggle("live", !!on); }); }
+  function setBadge(on) { document.querySelectorAll(".fm .lv, #dtbar .dtlv").forEach(function (b) { b.classList.toggle("live", !!on); }); }
   async function refreshBadge() {
     if (typeof me === "undefined" || !me || document.hidden) return;
     try { var l = await fetchLives(); setBadge(l.length > 0); } catch (e) {}
@@ -10806,7 +10806,7 @@ var C=[
   // ---------- Wiring ----------
   document.addEventListener("click", function (e) {
     var t = e.target; if (!t || !t.closest) return;
-    if (t.closest(".fm .lv")) { e.stopPropagation(); window.openLive(); return; }
+    if (t.closest(".fm .lv, #dtbar .dtlv")) { e.stopPropagation(); window.openLive(); return; }
     if (t.closest("#golive.show")) { window.openGoLive(); return; }
     if (t.closest("#tabs .dtlive")) { window.openGoLive(); }
   }, true);
@@ -11178,7 +11178,13 @@ var C=[
   var css = document.createElement("style");
   css.textContent = [
     "#rrail{display:none}",
-    "html.dt .fm .tt:empty{visibility:hidden}",   // the old Feed/Clips pill is gone: no empty rounded bar on top
+    "html.dt .fm .tt:empty{visibility:hidden}",
+    "html.dt .fm .lv{display:none}",   // the Live button moved next to your name (top-right)
+    "html.dt #dtright{position:absolute;right:15px;top:14px;display:flex;align-items:center;gap:10px}",
+    "html.dt #dtright #dtme{position:static;right:auto;top:auto}",
+    "#dtbar .dtlv{position:relative;width:46px;height:46px;padding:0;border:0;border-radius:15px;background:var(--bg2);color:var(--accent,#7c3aed);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}",
+    "#dtbar .dtlv svg{width:26px;height:26px}",
+    "#dtbar .dtlv.live::after{content:'';position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:#fe2c55;border:2px solid var(--bg2,#16161c)}",   // the old Feed/Clips pill is gone: no empty rounded bar on top
     "html.dt .app.hv{--dtl:clamp(180px,20vw,340px)}",   // Home / Clips: only the EMPTY left column gets narrower (Messages, Feed and Clips keep their original sizes)
     "html.dt #rrail{display:flex;flex-direction:column;gap:14px;grid-column:3;grid-row:1;min-width:0;min-height:0;align-self:stretch;justify-self:end;width:min(100%,330px);box-sizing:border-box;padding:84px 18px 24px 0;overflow-y:auto;scrollbar-width:none;container-type:inline-size}",
     "html.dt #rrail::-webkit-scrollbar{display:none}",
@@ -11199,6 +11205,15 @@ var C=[
   ].join("\n");
   document.head.appendChild(css);
 
+  function mountLive() {   // Live button: left of the profile name pill, top-right
+    var bar = document.getElementById("dtbar"), pill = document.getElementById("dtme");
+    if (!bar || !pill || document.getElementById("dtright")) return;
+    var w = document.createElement("div"); w.id = "dtright";
+    var b = document.createElement("button"); b.type = "button"; b.id = "dtlv"; b.className = "dtlv"; b.title = "Live"; b.setAttribute("aria-label", "Live");
+    try { b.innerHTML = FI.live; } catch (e) {}
+    w.appendChild(b); bar.insertBefore(w, pill); w.appendChild(pill);
+  }
+  mountLive();
   var rail = null, seen = {}, seenAt = 0, seenBusy = false, pymkAsked = false, timer = null;
   function ensureRail() {
     if (rail && rail.isConnected) return rail;
