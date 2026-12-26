@@ -4703,7 +4703,7 @@ function feedRender() {
   // "Share something…"
   const cmp = el("div", "cmp"), ph = el("div", "cph", fmode === "clip" ? "Add a clip" : "Share something…"), gi = el("button", "pi2");
   ph.onclick = () => openDraft(); gi.type = "button"; gi.innerHTML = FI.photo; gi.onclick = () => pickMedia();
-  cmp.append(avatar(me.id, (names[me.id] || "?")[0].toUpperCase(), "fa"), ph, gi); top.append(cmp);
+  cmp.append(avatar(me.id, (names[me.id] || "?")[0].toUpperCase(), "fa"), ph, gi); (DT() ? top : box).append(cmp);   // phone: scrolls with the feed, outside the sticky header
   if (false) { // replaced by the full-screen composer (openComposer)
     const clip = fmode === "clip", d = el("div", "drf"), t = el("textarea"), r = el("div", "r w"), sel = el("select"), go = el("button", "sm", fbusy ? "Posting…" : "Post"), no = el("button", "sm gray", "Cancel");
     const ok = () => !fbusy && (clip ? !!fdraft.file : (!!fdraft.file || !!fdraft.txt.trim()));
@@ -11278,6 +11278,97 @@ var C=[
   setInterval(function () { if (document.visibilityState === "visible") schedule(); }, 60000);
   window.addEventListener("resize", schedule);
   schedule();
+})();
+</script>
+<style id="navfab">
+html:not(.dt) .side .tab span{transition:transform .45s cubic-bezier(.34,1.7,.5,1),opacity .25s;opacity:.75}
+html:not(.dt) .side .tab.on span{transform:translateY(-1px) scale(1.12);opacity:1}
+html:not(.dt) .side .tab:active span{transform:scale(.88)}
+html:not(.dt) #feedc>.cmp,html:not(.dt) #list>.cmp{margin-bottom:12px;scroll-snap-align:start;scroll-margin-top:var(--ftop,66px)}
+#fsfab{transition-property:opacity,transform,bottom;position:fixed;right:18px;bottom:96px;z-index:7;width:56px;height:56px;padding:0;border-radius:50%;font:300 32px/1 system-ui,sans-serif;background:var(--pgrad,var(--accent,#7c3aed));color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.35);opacity:0;visibility:hidden;transform:translateY(18px) scale(.7);transition:opacity .22s,transform .4s cubic-bezier(.34,1.56,.64,1),visibility 0s .4s,bottom .4s}
+#fsfab.show{opacity:1;visibility:visible;transform:none;transition:opacity .22s,transform .4s cubic-bezier(.34,1.56,.64,1),visibility 0s,bottom .4s}
+#fsfab.show:active{transform:scale(.9)}
+html.dt #fsfab{display:none}
+@media(prefers-reduced-motion:reduce){#fsfab,#fsfab.show,html:not(.dt) .side .tab span{transition:none}}
+</style>
+<script>
+(function(){   // phone only: "+" button kapag wala na sa screen ang composer (Home at Clips)
+  var app=document.getElementById("app"),nav=document.getElementById("tabs");
+  if(!app||!nav||!window.IntersectionObserver)return;
+  var fab=document.createElement("button");fab.type="button";fab.id="fsfab";fab.textContent="+";
+  document.body.appendChild(fab);
+  fab.onclick=function(){openDraft();};
+  var io=null,target=null,away=false;
+  function sync(){
+    var on=away&&!DT()&&tab==="feed"&&!app.classList.contains("open")&&!app.classList.contains("hide")&&nav.getClientRects().length>0;
+    if(on){
+      var lift=fmode==="clip"?96:14;   // sa Clips, itaas para hindi matakpan ang like/comment/share
+      var r=nav.getBoundingClientRect();
+      if(nav.classList.contains("mini")&&fmode!=="clip")lift=6-r.height;   // kapantay ng bilog, gaya sa reference
+      fab.style.bottom=(window.innerHeight-r.top+lift)+"px";
+      fab.setAttribute("aria-label",fmode==="clip"?"Add a clip":"Create post");
+    }
+    fab.classList.toggle("show",on);
+  }
+  function watch(){
+    var c=document.querySelector("#feedc>.cmp,#list>.cmp");
+    if(c===target)return sync();
+    if(io)io.disconnect();
+    target=c;
+    if(!c){away=false;return sync();}
+    var head=c.parentNode.querySelector(".ftop");
+    io=new IntersectionObserver(function(es){
+      var e=es[es.length-1];
+      if(e.target!==target||!e.rootBounds||!e.rootBounds.height)return;   // nakatago ang feed
+      away=!e.isIntersecting;sync();
+    },{root:c.parentNode,rootMargin:"-"+(head?head.offsetHeight:0)+"px 0px 0px 0px"});
+    io.observe(c);
+  }
+  var mo=new MutationObserver(watch);
+  ["list","feedc"].forEach(function(id){var n=document.getElementById(id);if(n)mo.observe(n,{childList:true});});
+  mo.observe(app,{attributes:true,attributeFilter:["class"]});
+  mo.observe(nav,{subtree:true,attributes:true,attributeFilter:["class"]});
+  window.addEventListener("resize",sync);
+  window.addEventListener("dtchange",sync);
+  window.addEventListener("navmini",sync);
+  watch();
+})();
+</script>
+<style id="navmini">
+html:not(.dt) .side #tabs{height:68px;width:calc(100% - 24px);align-self:flex-start;z-index:5;margin:calc(-78px - env(safe-area-inset-bottom,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--cd,var(--bg2)) 80%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:width .45s cubic-bezier(.3,1.15,.4,1)}
+html:not(.dt) .side>#list{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html:not(.dt) .side #tabs .tab{overflow:hidden;white-space:nowrap;transition:flex-grow .45s cubic-bezier(.3,1.15,.4,1),opacity .2s,color .25s,padding .3s}
+html:not(.dt) .side #tabs::before{transition:transform .55s cubic-bezier(.34,1.5,.64,1),width .45s cubic-bezier(.3,1.15,.4,1)}
+html:not(.dt) .side #tabs.mini{width:68px}
+html:not(.dt) .side #tabs.mini::before{width:calc(100% - 12px);transform:none}
+html:not(.dt) .side #tabs.mini .tab:not(.on){flex-grow:0;padding-left:0;padding-right:0;opacity:0;pointer-events:none}
+html:not(.dt) .side #tabs.mini .tab.on{font-size:0;justify-content:center}
+@media(prefers-reduced-motion:reduce){html:not(.dt) .side #tabs,html:not(.dt) .side #tabs .tab,html:not(.dt) .side #tabs::before{transition:none}}
+</style>
+<script>
+(function(){   // phone only: lumiliit ang nav pag scroll pababa, bumubuka pag pataas
+  var nav=document.getElementById("tabs"),list=document.getElementById("list");
+  if(!nav||!list)return;
+  var last=0,at="";
+  function mini(v){
+    if(nav.classList.contains("mini")===v)return;
+    nav.classList.toggle("mini",v);
+    window.dispatchEvent(new Event("navmini"));
+  }
+  list.addEventListener("scroll",function(){
+    if(DT())return;
+    var y=list.scrollTop,d=y-last,key=tab+fmode;
+    if(key!==at){at=key;last=y;return mini(false);}
+    if(y<20)mini(false);
+    else if(Math.abs(d)<8)return;
+    else mini(d>0&&tab!=="notifs");
+    last=y;
+  },{passive:true});
+  nav.addEventListener("click",function(e){
+    if(nav.classList.contains("mini")){e.preventDefault();e.stopImmediatePropagation();}
+    mini(false);
+  },true);
+  window.addEventListener("dtchange",function(){mini(false);});
 })();
 </script>
 </body></html>
