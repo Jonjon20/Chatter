@@ -22,12 +22,12 @@
 })();</script>
 <title>FriendSpace – Chat, share posts, clips and stories with friends</title>
 <meta name="description" content="FriendSpace is a social app for chatting with friends, group chats, sharing posts, clips and stories. Sign up free.">
-<link rel="canonical" href="https://friendspace.social-dev.workers.dev/">
+<link rel="canonical" href="https://chatterverse.jonjonsanjose11.workers.dev/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="FriendSpace">
 <meta property="og:title" content="FriendSpace – Chat, share posts, clips and stories">
 <meta property="og:description" content="Chat with friends, join group chats, and share posts, clips and stories on FriendSpace.">
-<meta property="og:url" content="https://friendspace.social-dev.workers.dev/">
+<meta property="og:url" content="https://chatterverse.jonjonsanjose11.workers.dev/">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#000000">
 <style>
@@ -7104,7 +7104,7 @@ async function openFriendSpaceAI() {
       const { data: sessionData, error: sessionError } = await sb.auth.getSession();
       const accessToken = sessionData?.session?.access_token;
       if (sessionError || !accessToken) throw new Error("Your session expired. Please sign in again.");
-      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
         method: "POST",
         headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ action: "load" })
@@ -7149,7 +7149,7 @@ async function openFriendSpaceAI() {
         throw new Error("Your session expired. Please sign in again.");
       }
 
-      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
         method: "POST",
         signal: controller.signal,
         headers: {
@@ -7199,7 +7199,7 @@ async function openFriendSpaceSupport(container) {
   const setComposer=(enabled)=>{input.disabled=!enabled;send.disabled=!enabled;if(enabled)input.focus();};
   const bubble=(role,text)=>{const b=el("div","cv-ai-bubble "+role);b.textContent=text;transcript.append(b);transcript.scrollTop=transcript.scrollHeight};
   const announceSupportJoined=()=>{if(supportAgentJoined)return;supportAgentJoined=true;bubble("system","A support representative replied. You can now send a message.");};
-  const SUPPORT_WORKER_URL="https://chatterverse-media.social-dev.workers.dev";
+  const SUPPORT_WORKER_URL="https://chatterverse-media.jonjonsanjose11.workers.dev";
   const call=async(action,payload={})=>{
     const {data:sessionData,error:sessionError}=await sb.auth.getSession();
     const accessToken=sessionData?.session?.access_token;
@@ -7792,7 +7792,7 @@ const urls = {}, uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now
 // photo/video it already downloaded, instead of downloading it again after every refresh (that was using up Supabase egress).
 const URL_TTL = 7 * 864e5, URL_KEY = "imgurl:";
 // ---- Media storage: new uploads go to Cloudflare R2 (through the chatterverse-media Worker). Old files stay in Supabase until migrated. ----
-const MEDIA_API = "https://chatterverse-media.social-dev.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
+const MEDIA_API = "https://chatterverse-media.jonjonsanjose11.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
 const R2_ALL = true;  // set to true AFTER running migrate-to-r2.mjs, so old files are also read from R2
 const isR2 = p => R2_ALL || /(^|\/)r_[^/]*$/.test(p || "");
 const rp = p => p.replace(/([^/]+)$/, "r_$1");
@@ -10263,7 +10263,10 @@ var C=[
     var send = function (ev, p) { try { ch.send({type: "broadcast", event: ev, payload: p}); } catch (e) {} };
     var count = function () { var n = 0; Object.keys(peers).forEach(function (k) { var s = peers[k].pc.connectionState; if (s === "connected" || s === "connecting" || s === "new") n++; }); cb.count && cb.count(n); };
     var seatList = function () { return seats.map(function (s) { return {vid: s.vid, uid: s.uid, name: s.name}; }); };
-    var pushSeats = function () { send("seats", {list: seatList()}); cb.seats && cb.seats(seatList()); };
+    var hostPos = 0, wants = {};
+    var freePos = function (p, vid) { return p === (p | 0) && p >= 0 && p <= SEATS && p !== hostPos && !seats.some(function (s) { return s.pos === p && s.vid !== vid; }); };
+    var takePos = function (p) { if (freePos(p)) return p; for (var i = 0; i <= SEATS; i++) if (freePos(i)) return i; return 0; };
+    var pushSeats = function () { var l = seats.map(function (s) { return {vid: s.vid, uid: s.uid, name: s.name, pos: s.pos}; }); l.hp = hostPos; send("seats", {list: l, hp: hostPos}); cb.seats && cb.seats(l); };
     var pushReqs = function () { cb.reqs && cb.reqs(reqs.slice()); };
     var flushQ = function (rec) { rec.rd = true; rec.q.splice(0).forEach(function (c) { rec.pc.addIceCandidate(c).catch(function () {}); }); };
     function dropPeer(vid) {
@@ -10310,7 +10313,7 @@ var C=[
     ch.on("broadcast", {event: "join"}, function (m) {
         var p = m.payload || {}; if (!p.vid) return;
         if (p.uid && banned[p.uid]) return send("kicked", {to: p.vid});
-        addPeer(p); send("state", {to: p.vid, goal: state.goal, pin: state.pin, mods: state.mods, muted: state.muted});   // para sa mga bagong pasok: goal, pin, moderators, muted
+        addPeer(p); if (live.mode === "voice") pushSeats(); send("state", {to: p.vid, goal: state.goal, pin: state.pin, mods: state.mods, muted: state.muted});   // para sa mga bagong pasok: goal, pin, moderators, muted
       })
       .on("broadcast", {event: "answer"}, function (m) { var p = m.payload || {}, rec = peers[p.from]; if (rec) rec.pc.setRemoteDescription(p.sdp).then(function () { flushQ(rec); limitBitrate(rec); }).catch(function () {}); })
       .on("broadcast", {event: "ice"}, function (m) { var p = m.payload || {}, rec = peers[p.from]; if (!rec || !p.c) return; if (rec.rd) rec.pc.addIceCandidate(p.c).catch(function () {}); else rec.q.push(p.c); })
@@ -10318,6 +10321,8 @@ var C=[
       .on("broadcast", {event: "chat"}, function (m) { var p = m.payload || {}; if (state.muted.indexOf(p.u) >= 0) return; cb.chat && cb.chat(p); })
       .on("broadcast", {event: "heart"}, function () { cb.heart && cb.heart(); bump(); })
       .on("broadcast", {event: "mod"}, function (m) { var p = m.payload || {}; if (state.mods.indexOf(p.by) >= 0) act(p.a, p, false); })
+      .on("broadcast", {event: "seat-req"}, function (m) { var w = m.payload || {}; if (w.vid) wants[w.vid] = w.pos; })
+      .on("broadcast", {event: "seat-move"}, function (m) { var w = m.payload || {}, g = seats.filter(function (s) { return s.vid === w.vid; })[0]; if (g && freePos(w.pos, w.vid)) { g.pos = w.pos; pushSeats(); } })
       .on("broadcast", {event: "seat-req"}, function (m) {
         var p = m.payload || {}; if (!mixer || !peers[p.vid]) return;
         if (seats.length >= SEATS) return send("seat-no", {to: p.vid, why: "full"});
@@ -10333,7 +10338,7 @@ var C=[
           if (seats.some(function (s) { return s.vid === gid; })) return;
           var tr = mixer.addGuest(gid, e.streams[0] || new MediaStream([e.track]));
           var snd = rec.pc.getSenders().filter(function (s) { return s.track && s.track.kind === "audio"; })[0]; if (snd) snd.replaceTrack(tr).catch(function () {});
-          seats.push({vid: gid, uid: rec.uid, name: rec.name}); pushSeats();
+          seats.push({vid: gid, uid: rec.uid, name: rec.name, pos: takePos(wants[gid])}); pushSeats();
         };
         pc.setRemoteDescription(p.sdp).then(function () { return pc.createAnswer(); }).then(function (a) { return pc.setLocalDescription(a); })
           .then(function () { send("pub-answer", {to: gid, sdp: sd(pc.localDescription)}); pr.rd = true; pr.q.splice(0).forEach(function (c) { pc.addIceCandidate(c).catch(function () {}); }); }).catch(function () {});
@@ -10349,6 +10354,9 @@ var C=[
       send: send,
       act: function (a, p) { act(a, p, true); },
       get state() { return state; },
+      moveHost: function (p) { if (freePos(p)) { hostPos = p; pushSeats(); } },
+      viewers: function () { return Object.keys(peers).filter(function (k) { return !/closed|failed|disconnected/.test(peers[k].pc.connectionState); }).map(function (k) { return peers[k].name || "User"; }); },
+      swapVideo: function (t) { var old = local.getVideoTracks()[0]; Object.keys(peers).forEach(function (k) { peers[k].pc.getSenders().forEach(function (x) { if (x.track && x.track.kind === "video") x.replaceTrack(t).catch(function () {}); }); }); if (old) { local.removeTrack(old); old.stop(); } local.addTrack(t); },
       accept: function (vid) { reqs = reqs.filter(function (r) { return r.vid !== vid; }); pushReqs(); if (peers[vid]) { peers[vid].granted = true; send("seat-ok", {to: vid}); } },
       decline: function (vid) { reqs = reqs.filter(function (r) { return r.vid !== vid; }); pushReqs(); send("seat-no", {to: vid, why: "no"}); },
       kick: function (vid) { if (peers[vid]) peers[vid].granted = false; send("seat-kick", {to: vid}); dropSeat(vid); },
@@ -10414,7 +10422,7 @@ var C=[
       .on("broadcast", {event: "mods"}, function (m) { cb.mods && cb.mods((m.payload || {}).list || []); })
       .on("broadcast", {event: "cm-del"}, function (m) { cb.hide && cb.hide((m.payload || {}).i); })
       .on("broadcast", {event: "kicked"}, function (m) { var p = m.payload || {}; if (p.to === vid || p.u === me.id) cb.kicked && cb.kicked(); })
-      .on("broadcast", {event: "seats"}, function (m) { cb.seatsList && cb.seatsList(((m.payload || {}).list) || [], vid); })
+      .on("broadcast", {event: "seats"}, function (m) { var w = m.payload || {}, l = w.list || []; l.hp = w.hp || 0; cb.seatsList && cb.seatsList(l, vid); })
       .on("broadcast", {event: "seat-ok"}, function (m) { if ((m.payload || {}).to === vid) startPub(); })
       .on("broadcast", {event: "seat-no"}, function (m) { var p = m.payload || {}; if (p.to === vid) { cb.say && cb.say(p.why === "full" ? "All seats are taken" : "The host declined your request"); cb.reqState && cb.reqState(false); } })
       .on("broadcast", {event: "seat-kick"}, function (m) { if ((m.payload || {}).to === vid) { stopPub(); cb.say && cb.say("You left the mic"); } })
@@ -10435,7 +10443,8 @@ var C=[
       chat: function (t) { var i = rid(); send("chat", {n: myName(), u: me.id, t: t, i: i}); return i; },
       mod: function (a, p) { send("mod", {by: me.id, a: a, i: p.i, u: p.u, n: p.n, t: p.t}); },
       heart: function () { send("heart", {}); },
-      reqSeat: function () { send("seat-req", {vid: vid, uid: me.id, name: myName()}); },
+      reqSeat: function (pos) { send("seat-req", {vid: vid, uid: me.id, name: myName(), pos: pos}); },
+      move: function (pos) { send("seat-move", {vid: vid, pos: pos}); },
       leaveSeat: function () { send("seat-leave", {vid: vid}); stopPub(); },
       close: function () {
         if (closed) return; closed = true; clearInterval(retry); clearTimeout(dcT); send("leave", {vid: vid}); stopPub();
@@ -10450,12 +10459,13 @@ var C=[
     var grid = h("div", "seatgrid"); root.appendChild(grid);
     return function (host, seats, meVid, onTap) {
       grid.textContent = "";
-      var slots = [{kind: "host", name: host.name, uid: host.uid}].concat(seats.map(function (s) { return {kind: "guest", name: s.name, uid: s.uid, vid: s.vid}; }));
+      var slots = []; slots[seats.hp || 0] = {kind: "host", name: host.name, uid: host.uid};
+      seats.forEach(function (s, n) { var p = s.pos; if (p == null || slots[p]) { p = 0; while (slots[p]) p++; } slots[p] = {kind: "guest", name: s.name, uid: s.uid, vid: s.vid}; });
       for (var i = 0; i < SEATS + 1; i++) {
         var s = slots[i], b = h("button", "seat" + (s ? " full" : "") + (s && s.vid && s.vid === meVid ? " me" : "")), c = h("div", "c"), n = h("div", "sn", s ? (s.name || "User") : "");
-        b.type = "button";
-        if (s) c.textContent = (s.name || "?").slice(0, 1).toUpperCase(); else c.innerHTML = ic("user", 34);
-        b.append(c, n); if (s && onTap) b.onclick = function (x) { return function () { onTap(x); }; }(s);
+        b.type = "button"; b.dataset.pos = i; if (s && s.kind === "host") b.classList.add("host");
+        if (s) { if (s.uid) c.appendChild(avatarEl(s.uid, s.name)); else c.textContent = (s.name || "?").slice(0, 1).toUpperCase(); } else { c.textContent = "+"; b.setAttribute("aria-label", "Move here"); }
+        b.append(c, n); if (s && s.kind === "host") b.appendChild(h("div", "role", "Host")); if (s && onTap) b.onclick = function (x) { return function () { onTap(x); }; }(s);
         grid.appendChild(b);
       }
     };
@@ -10463,6 +10473,7 @@ var C=[
   function addChat(list, who, text, meta) {
     var d = h("div"), b = h("b", "", who + ":"); d.append(b, document.createTextNode(" " + text));
     if (meta) { d.dataset.i = meta.i || ""; d.dataset.u = meta.u || ""; } d.dataset.n = who; d.dataset.t = text; list.appendChild(d);
+    if (list.closest(".voice")) d.prepend(avatarEl(meta && meta.u, who));
     while (list.children.length > MAXCM) list.removeChild(list.firstChild);
   }
   function floatHeart(layer) { var i = h("i"); i.innerHTML = ic("heart", 26); i.style.left = Math.round(Math.random() * 28) + "px"; i.firstChild.setAttribute("fill", "currentColor"); layer.appendChild(i); setTimeout(function () { i.remove(); }, 1900); }
@@ -10533,10 +10544,10 @@ var C=[
     bt.append(inp, hb, sb2);
     var seatBtn = null;
     if (live.mode === "voice") {
-      setSeats = seatGrid(stage); grid = true; setSeats({name: live.host_name, uid: live.host_id}, [], null);
+      root.classList.add("voice"); setSeats = seatGrid(stage); grid = true; setSeats({name: live.host_name, uid: live.host_id}, [], null);
       seatBtn = h("button", "ib"); seatBtn.type = "button"; seatBtn.innerHTML = ic("mic"); seatBtn.setAttribute("aria-label", "Join mic"); bt.insertBefore(seatBtn, hb); video.style.display = "none";
     }
-    root.col.append(hearts, cm, bt); document.body.appendChild(root);
+    root.col.append(hearts, cm, bt); document.body.appendChild(root); extras(root, live, {});
     var audio = null, unm = null, seated = false, requested = false, lastHeart = 0, lastCm = 0;
     var vs = {muted: [], mods: [], pin: null}, canMod = function () { return vs.mods.indexOf(me.id) >= 0; }, unpin = function () { v.mod("unpin", {}); };
     var v = Viewer(live, {
@@ -10574,7 +10585,8 @@ var C=[
     });
     sb2.onclick = sendCm; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); sendCm(); } };
     hb.onclick = function () { var now = Date.now(); if (now - lastHeart < 250) return; lastHeart = now; floatHeart(hearts); v.heart(); };
-    if (seatBtn) seatBtn.onclick = function () { if (seated) { v.leaveSeat(); return; } if (requested) return say("Waiting for the host…"); requested = true; v.reqSeat(); say("Request sent. The host will let you in."); };
+    if (live.mode === "voice") root.moveTo = function (p) { if (seated) return v.move(p); root.wantPos = p; seatBtn.click(); };
+    if (seatBtn) seatBtn.onclick = function () { if (seated) { v.leaveSeat(); return; } if (requested) return say("Waiting for the host…"); requested = true; v.reqSeat(root.wantPos); say("Request sent. The host will let you in."); };
     cx.onclick = closeWatch;
     // Lumipat ng live: i-swipe pataas (susunod) o pababa (nauna); gulong ng mouse at arrow keys sa desktop
     var go = function (d) { var n = idx + d; if (lives[n]) openWatch(lives, n, d); else say(d > 0 ? "That's the last LIVE" : "That's the first LIVE"); };
@@ -10620,6 +10632,102 @@ var C=[
     disc.strip.scrollLeft = sl; disc.grid.scrollTop = stp;
     setBadge(lives.length > 0);
   }
+  // ---------- dagdag: timer, summary, listahan ng nanonood, flip camera, emoji, share ----------
+  function extras(root, live, o) {
+    var bt = root.col.querySelector(".bt"), inp = bt.querySelector("input"), top = root.col.querySelector(".top"), cnt = top.querySelector(".cnt");
+    var t0 = Date.now(), peak = 0, hearts = 0, facing = "user", busy = false;
+    function btn(txt, label, fn) { var b = h("button", "ib", txt); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = fn; bt.appendChild(b); return b; }
+    function close() { var x = root.col.querySelector(".fxp"); if (x) x.remove(); return !!x; }
+    function panel(cls) { close(); var d = h("div", "fxp " + cls); root.col.appendChild(d); return d; }
+    function dur() { var n = Math.floor((Date.now() - t0) / 1000); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); }
+    btn("😊", "Emoji", function () {
+      if (close()) return; var d = panel("emo");
+      ["😀", "😂", "😍", "🥰", "😮", "😢", "👏", "🔥", "🎉", "❤️", "👍", "🙏"].forEach(function (e) { var b = h("button", "", e); b.type = "button"; b.onclick = function () { inp.value = (inp.value + e).slice(0, 120); }; d.appendChild(b); });
+    });
+    btn("🔁", "Repost LIVE", function () {
+      ask("Repost this LIVE?", "It will appear on the newsfeed and in Clips.", "Repost").then(function (ok) {
+        if (!ok) return;
+        var label = String(live.title || live.host_name || "FriendSpace").replace(/[\[\]]/g, "").slice(0, 60);
+        sb.from("posts").insert({body: "🔴 LIVE: " + label + " [live:" + live.id + "]", kind: "post", visibility: "public"}).then(function (r) {
+          if (r.error) return say("Couldn't repost: " + r.error.message);
+          say("Reposted"); try { if (fmode === "post") loadFeed(); } catch (e) {}
+        });
+      });
+    });
+    btn("↗", "Share LIVE", function () {
+      var url = location.href.split(/[?#]/)[0] + "?live=" + encodeURIComponent(live.id);
+      if (!/^https?:$/.test(location.protocol)) return say("Sharing works only on the deployed website");   // sa file://, nagka-crash ang Chrome sa navigator.share
+      if (navigator.share && !DT()) navigator.share({title: "FriendSpace LIVE", url: url}).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { say("Link copied"); }, function () { say(url); });
+      else say(url);
+    });
+    if (o.host) {
+      if (live.mode === "camera") btn("🔄", "Flip camera", function () {
+        if (busy) return; busy = true; var next = facing === "user" ? "environment" : "user";
+        navigator.mediaDevices.getUserMedia({video: {facingMode: next}}).then(function (st) {
+          busy = false; var t = st.getVideoTracks()[0]; if (!root.isConnected) return t.stop();
+          facing = next; o.host.swapVideo(t); var v = root.col.querySelector("video"); if (v) { v.srcObject = null; v.srcObject = o.media; v.play().catch(function () {}); v.style.transform = next === "user" ? "scaleX(-1)" : "none"; }
+        }, function () { busy = false; say("Couldn't switch camera"); });
+      });
+      var time = h("div", "fxt", "0:00"); top.insertBefore(time, cnt);
+      var iv = setInterval(function () { if (!root.isConnected) return clearInterval(iv); time.textContent = dur(); peak = Math.max(peak, +cnt.lastChild.textContent || 0); }, 1000);
+      new MutationObserver(function (m) { m.forEach(function (x) { hearts += x.addedNodes.length; }); }).observe(root.col.querySelector(".hearts"), {childList: true});
+      cnt.style.cursor = "pointer"; cnt.title = "Viewers";
+      cnt.onclick = function () {
+        if (close()) return; var d = panel("vl"), list = o.host.viewers(); d.appendChild(h("b", "", "Viewers (" + list.length + ")"));
+        list.forEach(function (n) { d.appendChild(h("div", "", n)); }); if (!list.length) d.appendChild(h("div", "", "No viewers yet"));
+      };
+    }
+    return {summary: function () {
+      peak = Math.max(peak, +cnt.lastChild.textContent || 0);
+      var w = h("div", "fxsum"), c = h("div", "fxc"), ok = h("button", "", "Done"); ok.type = "button"; ok.onclick = function () { w.remove(); };
+      c.append(h("b", "", "LIVE ended"), h("div", "", "Duration: " + dur()), h("div", "", "Peak viewers: " + peak), h("div", "", "Hearts: " + hearts), ok); w.appendChild(c); document.body.appendChild(w);
+    }};
+  }
+  // ---------- na-repost na LIVE: card sa newsfeed, at strip sa Clips habang naka-live pa ----------
+  function watchId(id) { fetchLives().then(function (l) { var i = l.map(function (x) { return String(x.id); }).indexOf(String(id)); if (i < 0) say("That LIVE has ended"); else openWatch(l, i); }, function () { say("Couldn't open the LIVE"); }); }
+  function liveCard(id, label) { var b = h("button", "fsrl", label + " · Watch"); b.type = "button"; b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); watchId(id); }; return b; }
+  var TAG = /\[live:([\w-]+)\]/;
+  function cards(root) {
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n, hit = [];
+    while ((n = w.nextNode())) if (TAG.test(n.nodeValue) && !n.parentNode.closest("textarea,input,[contenteditable],script")) hit.push(n);
+    hit.forEach(function (t) { var id = t.nodeValue.match(TAG)[1], label = t.nodeValue.replace(TAG, "").trim() || "🔴 LIVE"; t.parentNode.replaceChild(liveCard(id, label), t); });
+  }
+  var wait = null;
+  new MutationObserver(function () { if (!wait) wait = setTimeout(function () { wait = null; cards(document.body); }, 120); }).observe(document.body, {childList: true, subtree: true});
+  var asked = 0, found = [];
+  function strip() {
+    var box = document.querySelector('#feedc .ftop, #list .ftop'); if (!box) return;
+    var feed = box.parentNode, old = feed.querySelector(":scope>.fsrls"), clips = false;
+    try { clips = fmode === "clip" && !!me; } catch (e) {}
+    if (!clips) { if (old) old.remove(); return; }
+    if (Date.now() - asked > 30000) {
+      asked = Date.now();
+      Promise.all([sb.from("posts").select("body").like("body", "%[live:%").order("created_at", {ascending: false}).limit(20), fetchLives()]).then(function (r) {
+        var on = r[1].map(function (l) { return String(l.id); }), seen = {};
+        found = (r[0].data || []).map(function (x) { var m = String(x.body).match(TAG); return m && {id: m[1], label: String(x.body).replace(TAG, "").trim()}; }).filter(function (x) { if (!x || seen[x.id] || on.indexOf(x.id) < 0) return false; return (seen[x.id] = true); });
+        strip();
+      }, function () {});
+    }
+    var sig = found.map(function (x) { return x.id; }).join();
+    if (old && old.dataset.sig === sig) return;
+    if (old) old.remove();
+    if (!found.length) return;
+    var d = h("div", "fsrls"); d.dataset.sig = sig; found.forEach(function (x) { d.appendChild(liveCard(x.id, x.label)); }); box.after(d);
+  }
+  setInterval(strip, 1500);
+
+  // ?live=ID : buksan ang LIVE mula sa shared link
+  (function () {
+    var id = null; try { id = new URLSearchParams(location.search).get("live"); } catch (e) {}
+    if (!id) return;
+    var n = 0, iv = setInterval(function () {
+      if (++n > 90) return clearInterval(iv);
+      if (typeof me === "undefined" || !me) return;
+      clearInterval(iv); try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      fetchLives().then(function (l) { var i = l.map(function (x) { return String(x.id); }).indexOf(id); if (i < 0) say("That LIVE has ended"); else openWatch(l, i); }, function () {});
+    }, 1000);
+  })();
   window.openLive = function () {
     if (disc || typeof me === "undefined" || !me) return;
     var root = shell("lvd"), bar = h("div", "bar"), cx = h("button", "ib"), strip = h("div", "strip"), grid = h("div", "grid"), cta = h("button", "cta", "Go LIVE");
@@ -10756,7 +10864,7 @@ var C=[
     var hearts = h("div", "hearts"), cm = h("div", "cm"), bt = h("div", "bt"), inp = h("input"), mu = h("button", "ib"), sendb = h("button", "ib"), reqEl = h("div", "req");
     inp.placeholder = "Say something…"; inp.maxLength = 120; mu.type = sendb.type = "button"; mu.innerHTML = ic(muted0 ? "micoff" : "mic"); mu.classList.toggle("on", !!muted0); mu.setAttribute("aria-label", "Mute"); sendb.innerHTML = ic("send");
     bt.append(inp, mu, sendb);
-    if (live.mode === "voice") { setSeats = seatGrid(stage); setSeats({name: myName(), uid: me.id}, [], null, null); }
+    if (live.mode === "voice") { root.classList.add("voice"); setSeats = seatGrid(stage); setSeats({name: myName(), uid: me.id}, [], null, null); }
     root.col.append(hearts, cm, bt); sub.appendChild(reqEl); document.body.appendChild(root);
     var muted = !!muted0, lastCm = 0;
     var n = nat(); if (n && n.callStarted) { try { n.callStarted(); } catch (e) {} }   // panatilihing bukas ang mikropono kahit na-lock ang phone
@@ -10785,7 +10893,9 @@ var C=[
       modMenu(root.col, c, {host: true, pinned: host.state.pin, muted: host.state.muted, mods: host.state.mods, act: function (a, cc) { host.act(a, cc); }});
     });
     sendb.onclick = sendCm; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); sendCm(); } };
-    function finish() { if (!hostScr) return; hostScr = null; try { host.end(); } catch (e) {} var nn = nat(); if (nn && nn.callEnded) { try { nn.callEnded(); } catch (e) {} } if (nn && nn.stopScreenCapture && live.mode === "game") { try { nn.stopScreenCapture(); } catch (e) {} } root.remove(); setTimeout(function () { renderDiscSoon(); }, 300); }
+    var xt = extras(root, live, {host: host, media: media});
+    if (live.mode === "voice") root.moveTo = function (p) { host.moveHost(p); };
+    function finish() { if (!hostScr) return; hostScr = null; xt.summary(); try { host.end(); } catch (e) {} var nn = nat(); if (nn && nn.callEnded) { try { nn.callEnded(); } catch (e) {} } if (nn && nn.stopScreenCapture && live.mode === "game") { try { nn.stopScreenCapture(); } catch (e) {} } root.remove(); setTimeout(function () { renderDiscSoon(); }, 300); }
     function confirmEnd() { ask("End your LIVE?", "Your viewers will be disconnected.", "End LIVE").then(function (ok) { if (ok) finish(); }); }
     end.onclick = confirmEnd;
     // kung natapos ang screen share sa mismong browser
@@ -11656,4 +11766,162 @@ html.dt #feedc .rl>.ytnav button{width:46px;height:46px}
 </script>
 <style>html.dt.fsnoname #dtme .dtn{display:none}html.dt.fsnoname #dtme{padding-left:4px;padding-right:4px}</style>
 <style>html.dt #feedc:has(.rl){scrollbar-width:none}html.dt #feedc:has(.rl)::-webkit-scrollbar{display:none}</style>
+<style id="clipyt5">
+html.dt #feedc .rl>.ytnav{display:none}
+html.dt #feedc .rl{height:calc(100% - 28px);scroll-margin-top:14px;margin-bottom:14px}
+html.dt #feedc:has(.rl)>.ftop{scroll-snap-align:start}
+html.dt.fsfull #app #feedc{position:fixed;inset:0;width:100%;height:100%;margin:0;z-index:65;background:var(--pg)}
+html.dt.fsfull #app.cmo #feedc{width:calc(100% - var(--cmw,380px))}
+#fsarrows{position:fixed;z-index:66;display:none;flex-direction:column;gap:16px;transform:translateY(-50%);top:50%}
+#fsarrows button{width:52px;height:52px;padding:0;border-radius:50%;font-size:24px;background:var(--bg2);color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+</style>
+<script>
+(function(){   // desktop: iisang pares ng arrow na hindi sumasama sa scroll
+  var box=document.getElementById("feedc");if(!box)return;
+  var nav=document.createElement("div");nav.id="fsarrows";
+  [["↑",-1,"Previous clip"],["↓",1,"Next clip"]].forEach(function(a){
+    var b=document.createElement("button");b.type="button";b.textContent=a[0];b.title=a[2];b.setAttribute("aria-label",a[2]);
+    b.onclick=function(){
+      var list=[].slice.call(box.querySelectorAll(".rl")),top=box.getBoundingClientRect().top,i=0,best=1e9;
+      list.forEach(function(r,n){var d=Math.abs(r.getBoundingClientRect().top-top-14);if(d<best){best=d;i=n;}});
+      var to=list[i+a[1]];if(to)to.scrollIntoView({behavior:"smooth",block:"start"});
+    };
+    nav.appendChild(b);
+  });
+  document.body.appendChild(nav);
+  function place(){
+    var show=false,r=box.getBoundingClientRect();
+    if(DT()&&box.querySelector(".rl")&&r.width){
+      var hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      show=!!hit&&box.contains(hit);   // itago kapag may nakapatong na panel
+    }
+    nav.style.display=show?"flex":"none";
+    if(!show)return;
+    var sd=box.querySelector(".rl>.sd"),q=sd&&sd.getBoundingClientRect(),W=window.innerWidth;
+    var x=r.right-76,y="50%";                       // malapad: sa dulong kanan ng column
+    if(q&&r.width<=760){
+      x=q.right+24;                                 // makitid: sa kanan ng mga button, hindi nakapatong
+      if(x+52>W-12){x=q.left+2;y=Math.max(90,window.innerHeight*.28)+"px";}   // walang puwesto: sa itaas ng mga button
+    }
+    nav.style.right="auto";nav.style.left=x+"px";nav.style.top=y;
+  }
+  setInterval(place,300);
+  window.addEventListener("resize",place);document.addEventListener("fullscreenchange",function(){setTimeout(place,120);});
+  place();
+})();
+</script>
+<style id="clipfull">
+/* full screen: laging nakadikit sa kaliwa; kapag bukas ang comments, lumiliit lang pakaliwa ng panel */
+html.dt.fsfull #app.app #feedc{left:0!important;right:auto!important;justify-self:start!important;margin:0!important;transform:none!important}
+html.dt.fsfull #app.app.cmo #feedc{width:calc(100% - var(--cmw,380px))!important}
+</style>
+<script>
+(function(){   // desktop: lumabas sa full screen ng Clips kapag nagbukas ng profile
+  var o=document.getElementById("pfv");if(!o)return;
+  new MutationObserver(function(){
+    if(!o.classList.contains("hide")&&document.fullscreenElement&&document.documentElement.classList.contains("fsfull"))document.exitFullscreen();
+  }).observe(o,{attributes:true,attributeFilter:["class"]});
+})();
+</script>
+<style id="livefix">
+@media (min-width:900px){
+html.dt .lvo.lvd .tile{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0 0 4px!important;overflow:visible;transform:none}
+html.dt .lvo.lvd .cta{left:50%;right:auto;width:min(420px,calc(100% - 28px));transform:translateX(-50%)}
+html.dt .lvo.lvg .lvc{width:min(100%,1040px)}
+html.dt .lvo.lvg .stage{bottom:246px}
+html.dt .lvo.lvg .box,html.dt .lvo.lvg .modes{left:50%;right:auto;width:min(520px,calc(100% - 24px));transform:translateX(-50%)}
+}
+</style>
+<style id="livefs">
+/* Live: itsurang FriendSpace, sumusunod sa theme */
+html .lvo{background:var(--pg,var(--bg));color:var(--tx)}
+html .lvo .lvc{background:var(--pg,var(--bg));box-shadow:none}
+html .lvo.lvd .ttl{color:var(--accent)!important;text-align:left;font-size:22px}
+html .lvo .ib{background:var(--cd);color:var(--tx)!important;border:1px solid var(--line);border-radius:15px}
+html .lvo .ib.on{background:var(--accent);color:#fff!important}
+html .lvo.lvd .strip{margin:0 14px 10px;padding:12px;background:var(--cd);border:1px solid var(--line);border-radius:22px}
+html .lvo.lvd .tile .nm{color:var(--tx)!important}
+html .lvo.lvd .ring{background:var(--pgrad,var(--accent));border-radius:22px}
+html .lvo.lvd .ring .in,html .lvo.lvd .ring.go .in{background:var(--cd2);color:var(--accent);border-radius:19px}
+html .lvo.lvd .ring .bd{background:var(--accent)}
+html .lvo.lvd .empty{color:var(--mut)!important;background:var(--cd);border:1px dashed var(--line);border-radius:22px}
+html .lvo.lvd .card{color:#fff;border-radius:22px;border:1px solid var(--line)}
+html .lvo.lvd .card.camera,html .lvo.lvd .card.game,html .lvo.lvd .card.voice{background:linear-gradient(to top,rgba(0,0,0,.7),rgba(0,0,0,.1)),var(--pgrad,var(--accent))}
+html .lvo .lvb,html .lvo .card .tag b{background:var(--accent)!important}
+html .lvo.lvd .cta,html .lvo.lvg .go,html .lvo .bt .send{background:var(--pgrad,var(--accent));color:#fff!important;border-radius:999px}
+html .lvo.lvg .stage{top:70px;bottom:250px;left:14px;right:14px;border-radius:22px;overflow:hidden;background:var(--cd);border:1px solid var(--line)}
+html .lvo.lvg video{background:var(--cd)}
+html .lvo.lvg .note{color:var(--mut)}
+html .lvo.lvg .box{background:var(--cd);border:1px solid var(--line);border-radius:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 68px)}
+html .lvo.lvg .box input{background:var(--cd2);color:var(--tx);border:1px solid var(--line);border-radius:16px}
+html .lvo.lvg .box input::placeholder{color:var(--mut)}
+html .lvo.lvg .modes{gap:4px;padding:4px;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);background:var(--cd);border:1px solid var(--line);border-radius:999px}
+html .lvo.lvg .modes button{flex:1;opacity:1;color:var(--mut);border:0!important;border-radius:999px;padding:10px 4px}
+html .lvo.lvg .modes button.on{background:var(--pgrad,var(--accent));color:#fff}
+html .lvo.lvg .seat,html .lvo.lvg .seatgrid{color:var(--tx)}
+html .lvo.lvg .seat .c{background:var(--cd2);color:var(--mut)}
+html .lvo.lvg .seat.full .c,html .lvo .av{background:var(--pgrad,var(--accent));color:#fff}
+/* habang live: puti ang sulat sa ibabaw ng video */
+html .lvo.lvv,html .lvo:not(.lvd):not(.lvg) .lvc{color:#fff}
+html .lvo:not(.lvd):not(.lvg) .lvc{background:#000;border-radius:22px;border:1px solid var(--line)}
+html .lvo:not(.lvd):not(.lvg) .ib{background:rgba(0,0,0,.45);color:#fff!important;border-color:var(--line)}
+html .lvo .hearts i{color:var(--accent)}
+html .lvo.lvg .top,html .lvo.lvg .bar{background:none}
+@media (min-width:900px){
+html.dt .lvo.lvg .stage{top:70px;bottom:250px}
+html.dt .lvo.lvg .box,html.dt .lvo.lvg .modes{width:min(520px,calc(100% - 24px));right:auto;left:50%}
+}
+</style>
+<style>html .lvo.lvd .grid>.empty{width:auto;max-width:none;justify-self:stretch;margin:0;box-sizing:border-box}</style>
+<style>html .lvo.lvd .ring>.bd{position:absolute;top:auto!important;right:auto!important;bottom:-6px!important;left:50%!important;width:max-content!important;height:auto!important;min-height:0!important;padding:1px 7px!important;line-height:13px;font-size:9px;border-radius:7px;transform:translateX(-50%)!important}</style>
+<style id="voicefs">
+/* Voice chat: layout ayon sa reference, kulay ayon sa theme */
+html .lvo.voice .lvc{background:var(--pg,var(--bg))!important;color:var(--tx)!important}
+html .lvo.voice .stage{background:transparent;border:0;top:0;bottom:0;left:0;right:0}
+html .lvo.voice .top{background:none}
+html .lvo.voice .host,html .lvo.voice .cnt{background:var(--cd);color:var(--tx);border:1px solid var(--line)}
+html .lvo.voice .ib{background:var(--cd)!important;color:var(--tx)!important;border:1px solid var(--line);border-radius:50%}
+html .lvo.voice .ib.on{background:var(--accent)!important;color:#fff!important}
+html .lvo.voice .fol{background:var(--pgrad,var(--accent));color:#fff;border:0;border-radius:999px;padding:8px 14px;font-weight:800}
+html .lvo.voice .seatgrid{top:74px;height:calc(52% - 40px);overflow-y:auto;padding:12px 14px;gap:14px 8px;align-content:start;scrollbar-width:none}
+html .lvo.voice .seat{color:var(--tx);gap:4px;cursor:pointer}
+html .lvo.voice .seat .c{width:min(19vw,86px,10vh);height:min(19vw,86px,10vh);overflow:hidden;background:var(--cd2);color:var(--mut);font-size:30px;border:1px solid var(--line)}
+html .lvo.voice .seat.full .c{background:var(--pgrad,var(--accent));color:#fff}
+html .lvo.voice .seat .c .av{width:100%!important;height:100%!important;border-radius:50%}
+html .lvo.voice .seat.host .c{outline:3px solid var(--accent);outline-offset:3px}
+html .lvo.voice .seat .role{font-size:11px;font-weight:800;color:var(--accent)}
+html .lvo.voice .cm{top:calc(52% + 40px);max-height:none;right:66px;gap:10px;justify-content:flex-start;overflow:hidden}
+html .lvo.voice .cm>div{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;background:none;padding:0;flex:none;width:auto;color:var(--tx)}
+html .lvo.voice .cm>div:first-child{margin-top:auto}
+html .lvo.voice .cm>div>.av{grid-row:span 2;width:34px;height:34px;border-radius:50%;padding:0;overflow:hidden;background:var(--pgrad,var(--accent));color:#fff;pointer-events:none;display:flex;align-items:center;justify-content:center}
+html .lvo.voice .cm>div>b{grid-column:2;color:var(--mut);opacity:1;font-size:12px;margin:0}
+html .lvo.voice .bt{background:none}
+html .lvo.voice .bt input{background:var(--cd);color:var(--tx);border:1px solid var(--line)}
+html .lvo.voice .bt input::placeholder{color:var(--mut)}
+</style>
+<script>
+document.addEventListener("click",function(e){   // voice chat: pindutin ang bakanteng upuan para lumipat (o humiling ng mic)
+  var t=e.target.closest&&e.target.closest(".lvo.voice .seat:not(.full)");if(!t)return;
+  var r=t.closest(".lvo");if(r.moveTo)r.moveTo(+t.dataset.pos);
+});
+</script>
+<style id="livex">
+.lvo .bt{gap:6px}.lvo .bt .ib{flex:none;width:40px;height:40px;font-size:18px}
+.lvo .fxt{font-size:13px;font-weight:700;padding:6px 10px;border-radius:18px;background:var(--cd);color:var(--tx)}
+.lvo .fxp{position:absolute;z-index:6;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 68px);background:var(--cd);color:var(--tx);border:1px solid var(--line);border-radius:18px;padding:10px;max-height:45%;overflow:auto}
+.lvo .fxp.emo{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.lvo .fxp.emo button{border:0;background:none;font-size:24px;padding:6px 0}
+.lvo .fxp.vl div{padding:7px 2px;border-top:1px solid var(--line)}
+.fxsum{position:fixed;inset:0;z-index:100015;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.fxsum .fxc{background:var(--cd);color:var(--tx);border:1px solid var(--line);border-radius:22px;padding:20px;width:min(300px,85vw);display:flex;flex-direction:column;gap:8px;text-align:center}
+.fxsum button{margin-top:8px;border:0;border-radius:999px;padding:12px;font-weight:800;background:var(--pgrad,var(--accent));color:#fff}
+</style>
+<script>
+/* sa file:// (binuksan mula Downloads) nagka-crash ang Chrome sa navigator.share: gamitin ang copy fallback ng app */
+if(location.protocol==="file:"){try{Object.defineProperty(navigator,"share",{value:undefined,configurable:true});}catch(e){}}
+</script>
+<style id="liverp">
+.fsrl{display:block;width:100%;margin:6px 0;padding:14px;border:0;border-radius:18px;text-align:left;font:inherit;font-weight:800;cursor:pointer;background:var(--pgrad,var(--accent));color:#fff}
+.fsrls{display:flex;gap:8px;overflow-x:auto;margin:0 12px 10px;scroll-snap-align:start;scrollbar-width:none}
+.fsrls .fsrl{flex:none;width:auto;max-width:260px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
 </body></html>
