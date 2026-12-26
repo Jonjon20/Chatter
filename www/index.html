@@ -4073,7 +4073,7 @@ function dtClearCenter(keep) {
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   closeLooseOverlays(); closeFriendSpaceAI();
   if (DT()) { closeProfile(); closePov(); $("#st").classList.add("hide"); dtClose(); if (b.dataset.t === "chats" && tab === "chats" && cur) return $("#back").onclick(); }
-  setTab(b.dataset.t);
+  fsSlide(b.dataset.t, () => setTab(b.dataset.t));
 });
 document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
   filter = b.dataset.f; document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); render();
@@ -6761,7 +6761,7 @@ try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", pain
 paintThemeColor();
 function openMenu() { mset = false; mblk = false; $("#mnu").classList.remove("hide"); drawMenu(); $("#mnu").scrollTop = 0; }
 function closeMenu() { $("#mnu").classList.add("hide"); }
-$("#mnu").addEventListener("click", e => { if (e.target === $("#mnu")) closeMenu(); });
+$("#mnu").addEventListener("click", e => { if (e.target === $("#mnu")) fsMenuClose(); });
 // ---------- DESKTOP: profile pill + dropdown menu, column sync ----------
 let dtKey = "";
 function dtPill() {
@@ -6818,7 +6818,7 @@ try {
 function drawMenu() {
   const o = $("#mnu"), y = o.scrollTop; o.replaceChildren();
   const w = el("div", "mw"), top = el("div", "mtop"), bk = el("button", "", "←"), card = el("div", "mcard"), chv = el("div", "chv");
-  bk.type = "button"; bk.onclick = closeMenu; top.append(bk, el("b", null, "Menu"));
+  bk.type = "button"; bk.onclick = () => fsMenuClose(); top.append(bk, el("b", null, "Menu"));
   chv.innerHTML = MI.right; card.append(avatar(me.id, (names[me.id] || "?")[0].toUpperCase()), el("div", "nmv", names[me.id] || "Me"), chv);
   card.onclick = () => { closeMenu(); setTab("menu"); };
   w.append(top, card);
@@ -9031,7 +9031,7 @@ const backNav = (function () {
       if (clickClose(n)) return true;
     }
     if (!hid($("#ng"))) { closeNG(); return true; }
-    if (!hid($("#mnu"))) { closeMenu(); return true; }
+    if (!hid($("#mnu"))) { fsMenuClose(); return true; }
     if (!hid($("#st"))) { const b = $("#st .mtop button"); if (b) b.click(); else closeSet(); return true; }
     if (!hid($("#pfv"))) { closeProfile(); return true; }
     if (!hid($("#info"))) { closeInfo(); return true; }
@@ -11369,6 +11369,69 @@ html:not(.dt) .side #tabs.mini .tab.on{font-size:0;justify-content:center}
     mini(false);
   },true);
   window.addEventListener("dtchange",function(){mini(false);});
+})();
+</script>
+<style id="dtcmptop">
+/* desktop: walang laman ang header sa taas ng composer, kaya inalis ang space nito */
+html.dt #feedc>.ftop{position:static;padding:14px 0 0;background:transparent}
+html.dt #feedc>.ftop>.fm{display:none}
+</style>
+<style id="pageslide">
+html.fs-fwd #tabs,html.fs-back #tabs{view-transition-name:fsnav}
+html.fs-fwd #fsfab,html.fs-back #fsfab{view-transition-name:fsfab}
+html.dt.fs-fwd #dtbar,html.dt.fs-back #dtbar{view-transition-name:fstop}
+html.dt.fs-fwd #rrail,html.dt.fs-back #rrail{view-transition-name:fsrail}
+::view-transition-old(root),::view-transition-new(root){animation:.3s cubic-bezier(.25,.8,.25,1) both;mix-blend-mode:normal}
+html.fs-fwd::view-transition-old(root){animation-name:fsOutL}
+html.fs-fwd::view-transition-new(root){animation-name:fsInR}
+html.fs-back::view-transition-old(root){animation-name:fsOutR}
+html.fs-back::view-transition-new(root){animation-name:fsInL}
+::view-transition-old(fsnav){display:none}
+::view-transition-new(fsnav){animation:none}
+@keyframes fsOutL{to{transform:translateX(-100%)}}
+@keyframes fsInR{from{transform:translateX(100%)}}
+@keyframes fsOutR{to{transform:translateX(100%)}}
+@keyframes fsInL{from{transform:translateX(-100%)}}
+</style>
+<script>
+var fsVT=null;
+function fsSlide(to,go){
+  var order=["feed","chats","clips","people","menu","notifs"],on=document.querySelector("#tabs .tab.on");
+  var a=order.indexOf(on&&on.dataset.t),b=order.indexOf(to),h=document.documentElement;
+  if(!document.startViewTransition||a<0||a===b||matchMedia("(prefers-reduced-motion:reduce)").matches)return go();
+  h.classList.remove("fs-fwd","fs-back");h.classList.add(b>a?"fs-fwd":"fs-back");
+  var v=fsVT=document.startViewTransition(go);
+  v.ready.catch(function(){});
+  v.finished.finally(function(){if(fsVT===v)h.classList.remove("fs-fwd","fs-back");});
+}
+// Menu drawer: papasok mula kaliwa habang tinutulak pakanan ang page
+var fsAnims=[],fsClosing=false;
+function fsMenuAnim(open){
+  var m=document.getElementById("mnu"),p=m.firstElementChild,app=document.getElementById("app");
+  if(!p||!m.animate||matchMedia("(prefers-reduced-motion:reduce)").matches)return null;
+  var w=p.offsetWidth,o={duration:300,easing:"cubic-bezier(.25,.8,.25,1)",fill:"both"};
+  function run(el,from,to){if(!open){var t=from;from=to;to=t;}var x=el.animate([from,to],o);fsAnims.push(x);return x;}
+  run(m,{backgroundColor:"rgba(0,0,0,0)"},{backgroundColor:"rgba(0,0,0,.58)"});
+  if(app&&!DT())run(app,{transform:"translateX(0)"},{transform:"translateX("+w+"px)"});
+  return run(p,{transform:"translateX(-100%)"},{transform:"translateX(0)"});
+}
+function fsReset(){fsAnims.forEach(function(x){x.cancel();});fsAnims=[];fsClosing=false;}
+function fsMenuClose(){
+  if(fsClosing)return;
+  fsReset();
+  var x=fsMenuAnim(false);
+  if(!x)return closeMenu();
+  fsClosing=true;
+  x.onfinish=function(){closeMenu();fsReset();};
+}
+(function(){
+  var m=document.getElementById("mnu"),was=m.classList.contains("hide");
+  new MutationObserver(function(){
+    var hidden=m.classList.contains("hide");
+    if(hidden===was)return;
+    was=hidden;fsReset();
+    if(!hidden)fsMenuAnim(true);
+  }).observe(m,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
 </body></html>
