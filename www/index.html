@@ -834,7 +834,7 @@ html.dt .app.coll #dtcol,html.dt .app.cmo #dtcol{left:76px}
 html.dt #dtcol{position:absolute;left:200px;top:24px;width:30px;height:30px;padding:4px;background:none;color:var(--mut);line-height:0}
 html.dt #dtcol svg{width:22px;height:22px}
 html.dt #dtme{position:absolute;right:15px;top:14px;display:flex;align-items:center;gap:10px;padding:5px 6px 5px 18px;border-radius:30px;background:var(--bg2);color:var(--tx);font-size:clamp(14px,1.45vw,19px);font-weight:600;max-width:clamp(150px,15vw,340px)}
-@media(max-width:1279px){html.dt #dtme{padding:5px}html.dt #dtme .dtn{display:none}}
+@media(max-width:1279px){html.dt #dtme{padding:5px 6px 5px 14px;gap:8px}}
 html.dt #dtme .dtn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.dt #dtme .av{width:38px;height:38px;font-size:16px;flex:none;box-shadow:0 0 0 2px var(--bg2),0 0 0 4px var(--accent,#7c3aed)}
 html.dt #dtdd{position:absolute;right:15px;top:68px;width:215px;padding:6px;border-radius:12px;background:var(--bg2);box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
@@ -4007,8 +4007,8 @@ async function start(user) {
     .on("postgres_changes", {event: "INSERT", schema: "public", table: "posts"}, p => { const x = p.new; if (x && x.user_id !== me.id && (x.kind === "post" || x.kind === "clip") && frIds().includes(x.user_id)) { actAlert("post", x.kind); actSoon(); } }).subscribe();
   loadActivity();
   listenInbox();
-  setTab("chats");
-  if (DT()) { feedDirty = true; loadFeed(); dtPill(); dtSync(); }
+  setTab(DT() ? "feed" : "chats");   // desktop opens on Home (feed); phone still opens on Messages
+  if (DT()) { if (tab !== "feed") { feedDirty = true; loadFeed(); } dtPill(); dtSync(); }
   const g = rooms.find(r => !r.is_dm);
   if (g && innerWidth > 700 && !DT()) openRoom(g.id);
 }
@@ -4692,7 +4692,7 @@ function feedRender() {
   const top = el("div", "ftop"); box.append(top);
   const fm = el("div", "fm"), hb = el("button", "hb"), tt = el("div", "tt");
   hb.type = "button"; hb.innerHTML = FI.ham; hb.onclick = openMenu;
-  if (DT()) [["post", "Feed"], ["clip", "Clips"]].forEach(([k, t]) => { const b = el("button", fmode === k ? "on" : "", t); b.type = "button"; b.onclick = () => { if (fmode !== k) { dropFile(); fdraft.open = false; fdraft.txt = ""; } fmode = k; fposts = []; floading = true; feedDirty = true; syncTabOn(); render(); loadFeed(); }; tt.append(b); });
+  if (DT()) { /* desktop: no Feed / Clips switch here; Feed and Clips are in the left sidebar */ }
   else { tt.className = "tt brand"; tt.textContent = fmode === "clip" ? "Clips" : "FriendSpace"; }
   const bl = el("button", "bl"); bl.type = "button"; bl.setAttribute("aria-label", "Notifications"); bl.title = "Notifications";
   bl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i class="bellb hide"></i>';
@@ -11170,6 +11170,99 @@ var C=[
     }, 1000);
   })();
   window.__cvqr = {tokenOf: tokenOf, handleText: handleText};
+})();
+</script>
+<script>
+/* ===== FriendSpace extras 9: DESKTOP right column ("Contacts" + "Suggested people"), based on the mockup. Desktop only; phone untouched. ===== */
+(function () {
+  var css = document.createElement("style");
+  css.textContent = [
+    "#rrail{display:none}",
+    "html.dt .fm .tt:empty{visibility:hidden}",   // the old Feed/Clips pill is gone: no empty rounded bar on top
+    "html.dt .app.hv{--dtl:clamp(180px,20vw,340px)}",   // Home / Clips: only the EMPTY left column gets narrower (Messages, Feed and Clips keep their original sizes)
+    "html.dt #rrail{display:flex;flex-direction:column;gap:14px;grid-column:3;grid-row:1;min-width:0;min-height:0;align-self:stretch;justify-self:end;width:min(100%,330px);box-sizing:border-box;padding:84px 18px 24px 0;overflow-y:auto;scrollbar-width:none;container-type:inline-size}",
+    "html.dt #rrail::-webkit-scrollbar{display:none}",
+    "html.dt .app.open #rrail{grid-column:4}",
+    "@container (max-width:199px){#rrail .rrc{display:none}}",   // hide only when the column is really too narrow
+    "#rrail .rrc{background:var(--cd);border:1px solid var(--line);border-radius:22px;padding:14px 14px 10px;flex:none}",
+    "#rrail .rrh{font-weight:800;font-size:15px;margin:0 0 8px 2px}",
+    "#rrail .rrr{display:flex;align-items:center;gap:10px;padding:7px 4px;border-radius:14px;cursor:pointer;min-width:0}",
+    "#rrail .rrr:hover{background:var(--cd2)}",
+    "#rrail .rrr .av{width:38px;height:38px;flex:none;font-size:15px}",
+    "#rrail .rrm{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}",
+    "#rrail .rrn{font-weight:700;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    "#rrail .rrs{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    "#rrail .rrf{flex:none;border:0;border-radius:999px;padding:7px 16px;font-size:13px;font-weight:700;background:var(--cd2);color:var(--accent,#7c3aed);cursor:pointer}",
+    "#rrail .rrf:hover{filter:brightness(1.15)}",
+    "#rrail .rrf:disabled{opacity:.55;cursor:default}",
+    "#rrail .rre{font-size:13px;color:var(--mut);padding:4px 4px 8px}"
+  ].join("\n");
+  document.head.appendChild(css);
+
+  var rail = null, seen = {}, seenAt = 0, seenBusy = false, pymkAsked = false, timer = null;
+  function ensureRail() {
+    if (rail && rail.isConnected) return rail;
+    var app = document.getElementById("app"); if (!app) return null;
+    rail = document.createElement("aside"); rail.id = "rrail"; rail.setAttribute("aria-label", "Contacts and suggestions");
+    app.appendChild(rail); return rail;
+  }
+  function card(title) { var c = el("div", "rrc"); c.appendChild(el("div", "rrh", title)); return c; }
+  function row(u, sub) {
+    var d = el("div", "rrr"), m = el("div", "rrm"), n = el("div", "rrn", names[u] || "Someone");
+    try { var vb = verifiedBadge(u); if (vb) n.appendChild(vb); } catch (e) {}
+    m.appendChild(n); if (sub) m.appendChild(el("div", "rrs", sub));
+    d.appendChild(avatar(u, (names[u] || "?")[0].toUpperCase(), "", u)); d.appendChild(m); return d;
+  }
+  function loadSeen(ids) {   // last_seen of my contacts (only for the "Active 20m ago" line), at most once a minute
+    if (seenBusy || !ids.length || Date.now() - seenAt < 60000) return;
+    seenBusy = true; seenAt = Date.now();
+    sb.from("profiles").select("id,last_seen").in("id", ids).then(function (r) {
+      seenBusy = false; if (!r || r.error || !r.data) return;
+      r.data.forEach(function (p) { var t = p.last_seen ? Date.parse(p.last_seen) : 0; if (t) seen[p.id] = t; });
+      paint();
+    }, function () { seenBusy = false; });
+  }
+  function paint() {
+    timer = null;
+    if (typeof DT !== "function" || !DT() || typeof me === "undefined" || !me) return;
+    var r = ensureRail(); if (!r) return;
+    var box = document.createDocumentFragment();
+
+    // Contacts: accepted friends, online first, then most recently active
+    var ids = fr.filter(function (f) { return f.status === "accepted"; }).map(function (f) { return f.requester === me.id ? f.addressee : f.requester; })
+      .filter(function (u, i, a) { return a.indexOf(u) === i && !blocked.has(u) && names[u]; });
+    loadSeen(ids);
+    var tm = function (u) { return Math.max(lastSeen[u] || 0, seen[u] || 0); };
+    ids.sort(function (a, b) { return (online.has(b) ? 1 : 0) - (online.has(a) ? 1 : 0) || tm(b) - tm(a) || String(names[a]).localeCompare(String(names[b])); });
+    var c1 = card("Contacts");
+    if (!ids.length) c1.appendChild(el("div", "rre", "No contacts yet. Follow people to see them here."));
+    ids.slice(0, 8).forEach(function (u) {
+      var t = tm(u), d = row(u, online.has(u) ? "" : (t ? "Active " + ago(t) : ""));
+      d.onclick = function () { openDM(u); }; c1.appendChild(d);
+    });
+    box.appendChild(c1);
+
+    // Suggested people (same list as the People tab)
+    if (!pymk && !pymkAsked) { pymkAsked = true; try { loadPymk(); } catch (e) {} }
+    var list = (pymk || []).filter(function (u) { return names[u] && !pymkHide.has(u) && !rel(u) && !blocked.has(u); }).slice(0, 3);
+    if (list.length) {
+      var c2 = card("Suggested people");
+      list.forEach(function (u) {
+        var d = row(u, ""), b = el("button", "rrf", "Follow"); b.type = "button";
+        b.onclick = function (e) { e.stopPropagation(); b.disabled = true; b.textContent = "…"; Promise.resolve(followUser(u)).then(function () { schedule(); }, function () { b.disabled = false; b.textContent = "Follow"; }); };
+        d.appendChild(b); d.onclick = function (e) { if (!e.target.closest("button")) openProfile(u); }; c2.appendChild(d);
+      });
+      box.appendChild(c2);
+    }
+    r.replaceChildren(box);
+  }
+  function schedule() { if (timer) return; timer = setTimeout(paint, 120); }
+  // repaint whenever the app repaints (friends, presence, names, suggestions all call render())
+  var base = window.render;
+  if (typeof base === "function") { window.render = function () { var out = base.apply(this, arguments); try { var a = document.getElementById("app"); if (a) a.classList.toggle("hv", tab === "feed"); schedule(); } catch (e) {} return out; }; }
+  setInterval(function () { if (document.visibilityState === "visible") schedule(); }, 60000);
+  window.addEventListener("resize", schedule);
+  schedule();
 })();
 </script>
 </body></html>
