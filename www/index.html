@@ -1127,6 +1127,21 @@ html.dt .app.open .cv-groq-rail,html.dt .app.cmo:not(.open):has(#list[data-t="ch
 html.dt .cv-groq-rail .cv-groq-icon{width:56px;height:56px;font-size:26px}
 </style>
 
+<style id="navclips">
+/* nav = Newsfeed, Messages, Clips, People, Profile. Notifications = the bell in the header (phone) / a side tab (desktop). */
+#tabs .tab[data-t="notifs"]{display:none!important}
+html.dt .side #tabs .tab[data-t="notifs"]{display:flex!important;order:5}
+html.dt .side #tabs .tab.dtlive{order:6}
+@supports selector(:has(*)){
+.side .tabs:has(.tab[data-t="notifs"].on){--i:4}
+html:not(.dt) .side .tabs:has(.tab[data-t="notifs"].on)::before{opacity:0}
+}
+.fm .bl{position:relative;width:44px;height:44px;padding:0;border:0;border-radius:15px;background:var(--cd);color:var(--tx);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.18);flex:none;cursor:pointer}
+.fm .bl svg{width:24px;height:24px}
+.fm .bl .bellb{position:absolute;top:-4px;right:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;font-style:normal;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.fm .bl .bellb.hide{display:none}
+html:not(.dt) .fm .tt.brand{flex:1;max-width:none;margin:0;padding:0 4px;background:none;border:0;border-radius:0;box-shadow:none;display:block;font-size:28px;font-weight:800;letter-spacing:-.5px;text-align:left;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background-image:linear-gradient(135deg,var(--accent,#7c3aed),var(--accent-deep,#4f46e5));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+</style>
 </head>
 <body>
 <style>
@@ -1673,11 +1688,12 @@ window.__btWait = function (cb) { setTimeout(cb, 900); };
   </div>
   <div id="list"></div>
   <nav class="tabs" id="tabs">
+   <button class="tab" data-t="feed"><span><svg viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="ng3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.4 12 4l8.5 7.4"/><path d="M5.5 10.2V19a1.5 1.5 0 0 0 1.5 1.5h3.2v-5.2h3.6v5.2H17a1.5 1.5 0 0 0 1.5-1.5v-8.8"/></g><g class="fl"><path fill="url(#ng3)" d="M12 3.1 2.7 11.2a.85.85 0 0 0 .55 1.5H5V19.5A1.5 1.5 0 0 0 6.5 21h3.7v-5.7h3.6V21h3.7a1.5 1.5 0 0 0 1.5-1.5v-6.8h1.75a.85.85 0 0 0 .55-1.5z"/></g></svg></span>Home</button>
    <button class="tab on" data-t="chats"><span><svg viewBox="0 0 24 24" width="28" height="28"><defs><linearGradient id="ng1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c-5 0-9 3.4-9 7.8 0 2.4 1.2 4.6 3.1 6V21l3.3-1.9c.8.2 1.7.3 2.6.3 5 0 9-3.4 9-7.8S17 3.2 12 3.2z"/><path d="M8 11.2h.01M12 11.2h.01M16 11.2h.01" stroke-width="2.4"/></g><g class="fl"><path fill="url(#ng1)" d="M12 3.2c-5 0-9 3.4-9 7.8 0 2.4 1.2 4.6 3.1 6V21l3.3-1.9c.8.2 1.7.3 2.6.3 5 0 9-3.4 9-7.8S17 3.2 12 3.2z"/><circle cx="8" cy="11.2" r="1.3" fill="#fff"/><circle cx="12" cy="11.2" r="1.3" fill="#fff"/><circle cx="16" cy="11.2" r="1.3" fill="#fff"/></g></svg></span>Messages<i class="bd hide" id="b-chats"></i></button>
+   <button class="tab" data-t="clips"><span><svg viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="ng5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="4.2"/><path d="M10 8.6v6.8l5.6-3.4z"/></g><g class="fl"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="url(#ng5)"/><path d="M10 8.2v7.6l6.2-3.8z" fill="#fff"/></g></svg></span>Clips</button>
    <button class="tab" data-t="people"><span><svg viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="ng2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c0-3.2 2.7-5.2 6-5.2s6 2 6 5.2"/><circle cx="17" cy="9" r="2.5"/><path d="M17.2 14.3c2.6.1 4.8 1.8 4.8 4.7"/></g><g class="fl"><g fill="url(#ng2)"><circle cx="9" cy="8" r="3.6"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6z"/><circle cx="17" cy="9" r="3" opacity=".85"/><path d="M17.5 14c3 .2 5.5 2 5.5 5.2V20h-5c0-2.3-.8-4.3-2.2-5.8.5-.1 1-.2 1.7-.2z" opacity=".85"/></g></g></svg></span>People</button>
-   <button class="tab" data-t="feed"><span><svg viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="ng3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="4.2"/><path d="M7 8.5h10M7 12.5h10M7 16.5h6"/></g><g class="fl"><rect x="2.5" y="3" width="19" height="18" rx="4.5" fill="url(#ng3)"/><rect x="6" y="7" width="12" height="5" rx="1.4" fill="#fff"/><rect x="6" y="14" width="12" height="1.8" rx=".9" fill="#fff"/><rect x="6" y="17.2" width="8" height="1.8" rx=".9" fill="#fff"/></g></svg></span>Newsfeed</button>
-   <button class="tab" data-t="notifs"><span><svg viewBox="0 0 24 24" width="28" height="28"><defs><linearGradient id="ng4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.7 2.3H4.3z"/><path d="M10 21a2.1 2.1 0 0 0 4 0"/></g><g class="fl"><path fill="url(#ng4)" d="M12 2.8a1.5 1.5 0 0 1 1.5 1.5v.4c2.6.7 4.5 3 4.5 5.8v4.1l1.8 2.7c.4.6 0 1.4-.8 1.4H5c-.8 0-1.2-.8-.8-1.4L6 14.6V10.5c0-2.8 1.9-5.1 4.5-5.8v-.4A1.5 1.5 0 0 1 12 2.8z"/><path fill="url(#ng4)" d="M9.6 19.4h4.8a2.4 2.4 0 0 1-4.8 0z"/></g></svg></span>Notifications<i class="bd hide" id="b-notifs"></i></button>
    <button class="tab" data-t="menu"><span>👤</span>Profile</button>
+   <button class="tab" data-t="notifs"><span><svg viewBox="0 0 24 24" width="28" height="28"><defs><linearGradient id="ng4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent,#7c3aed)"/><stop offset="1" style="stop-color:var(--accent-deep,#4f46e5)"/></linearGradient></defs><g class="ln" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.7 2.3H4.3z"/><path d="M10 21a2.1 2.1 0 0 0 4 0"/></g><g class="fl"><path fill="url(#ng4)" d="M12 2.8a1.5 1.5 0 0 1 1.5 1.5v.4c2.6.7 4.5 3 4.5 5.8v4.1l1.8 2.7c.4.6 0 1.4-.8 1.4H5c-.8 0-1.2-.8-.8-1.4L6 14.6V10.5c0-2.8 1.9-5.1 4.5-5.8v-.4A1.5 1.5 0 0 1 12 2.8z"/><path fill="url(#ng4)" d="M9.6 19.4h4.8a2.4 2.4 0 0 1-4.8 0z"/></g></svg></span>Notifications<i class="bd hide" id="b-notifs"></i></button>
   </nav>
  </aside>
  <section class="main">
@@ -4011,7 +4027,15 @@ async function onMsg(p) {
 }
 
 // ---------- UI: PANELS ----------
+// the Newsfeed tab and the Clips tab share one panel; only the mode (post / clip) differs
+function syncTabOn() {
+  const k = tab === "feed" ? (fmode === "clip" ? "clips" : "feed") : tab;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.t === k));
+}
 function setTab(t) {
+  let wantClip = null;
+  if (t === "clips") { t = "feed"; wantClip = true; } else if (t === "feed") wantClip = false;
+  if (wantClip !== null && (fmode === "clip") !== wantClip) { dropFile(); fdraft.open = false; fdraft.txt = ""; fmode = wantClip ? "clip" : "post"; fposts = []; floading = true; feedDirty = true; }
   if (t !== "feed" && !DT()) stopClips();
   if (DT()) {
     if (t === "menu") return openProfile(me.id);
@@ -4019,8 +4043,8 @@ function setTab(t) {
     if (cur && t !== "chats") $("#back").onclick();
   }
   if (tab === "notifs") { try { localStorage.setItem("nseen", Date.now()); } catch (e) {} } tab = t; results = null; query = ""; $("#sq").value = "";
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  $("#ptitle").textContent = {chats: DT() ? "Messages" : "FriendSpace", people: "People", notifs: "Notifications", menu: "Profile", feed: "Newsfeed"}[t];
+  syncTabOn();
+  $("#ptitle").textContent = {chats: "Messages", people: "People", notifs: "Notifications", menu: "Profile", feed: "Home"}[t];
   $("#newg").classList.toggle("hide", t === "notifs" || t === "menu" || t === "feed");
   document.querySelector(".side .ph").classList.toggle("hide", t === "feed");
   $("#sqw").classList.toggle("hide", t === "notifs" || t === "menu" || t === "feed");
@@ -4086,11 +4110,16 @@ function userRow(box, uid) {
 const DT = () => document.documentElement.classList.contains("dt");
 const fb = () => DT() ? $("#feedc") : $("#list");
 const feedOn = () => tab === "feed" || DT();
+function updBell() {
+  const b = document.querySelector(".fm .bellb"); if (!b) return;
+  let n = 0; try { n = nBadge(); } catch (e) {}
+  b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("hide", !n);
+}
 function render() {
   if (!me) { syncFriendSpaceAILauncher(); return; }
   syncFriendSpaceAILauncher();
   if (DT()) { dtPill(); feedRender(); }
-  if (tab === "feed") { if (!DT()) return feedRender(); const l = $("#list"); l.replaceChildren(); l.dataset.t = "none"; return; }
+  if (tab === "feed") { if (!DT()) { feedRender(); updBell(); return; } const l = $("#list"); l.replaceChildren(); l.dataset.t = "none"; return; }
   const box = $("#list"), y0 = box.dataset.t === tab ? box.scrollTop : 0; box.replaceChildren(); box.dataset.t = tab; box.style.scrollSnapType = ""; if (reelObs && !DT()) { reelObs.disconnect(); reelObs = null; }
   const nUn = rooms.filter(r => hasUnread(r) && msgBucket(r) === "chat").length, nReq = fr.filter(f => f.status === "pending" && f.addressee === me.id).length;
   const pt = document.querySelector('.tab[data-t="menu"] span');
@@ -4392,7 +4421,7 @@ async function loadFeed() {
   if (mode === "post") loadStories();
   const {data, error} = await sb.from("posts").select("*").eq("kind", mode).order("created_at", {ascending: false}).limit(40);
   if (my !== fseq) return;
-  if (error) { floading = false; fposts = []; fb().textContent = "Newsfeed isn't set up yet (" + error.message + "). Run upgrade6.sql in Supabase."; return; }
+  if (error) { floading = false; fposts = []; fb().textContent = "Home feed isn't set up yet (" + error.message + "). Run upgrade6.sql in Supabase."; return; }
   const L0 = liveP(data); const ids = L0.map(p => p.id); flikes = {}; fcm = {}; fposts = L0;
   if (ids.length) {
     const [l, c] = await Promise.all([sb.from("post_likes").select("*").in("post_id", ids), sb.from("post_comments").select("*").in("post_id", ids).order("created_at").limit(500)]);
@@ -4663,9 +4692,14 @@ function feedRender() {
   const top = el("div", "ftop"); box.append(top);
   const fm = el("div", "fm"), hb = el("button", "hb"), tt = el("div", "tt");
   hb.type = "button"; hb.innerHTML = FI.ham; hb.onclick = openMenu;
-  [["post", "Feed"], ["clip", "Clips"]].forEach(([k, t]) => { const b = el("button", fmode === k ? "on" : "", t); b.type = "button"; b.onclick = () => { if (fmode !== k) { dropFile(); fdraft.open = false; fdraft.txt = ""; } fmode = k; fposts = []; floading = true; feedDirty = true; render(); loadFeed(); }; tt.append(b); });
+  if (DT()) [["post", "Feed"], ["clip", "Clips"]].forEach(([k, t]) => { const b = el("button", fmode === k ? "on" : "", t); b.type = "button"; b.onclick = () => { if (fmode !== k) { dropFile(); fdraft.open = false; fdraft.txt = ""; } fmode = k; fposts = []; floading = true; feedDirty = true; syncTabOn(); render(); loadFeed(); }; tt.append(b); });
+  else { tt.className = "tt brand"; tt.textContent = fmode === "clip" ? "Clips" : "FriendSpace"; }
+  const bl = el("button", "bl"); bl.type = "button"; bl.setAttribute("aria-label", "Notifications"); bl.title = "Notifications";
+  bl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i class="bellb hide"></i>';
+  bl.onclick = () => { try { closeLooseOverlays(); closeFriendSpaceAI(); } catch (e) {} setTab("notifs"); };
   const lv = el("button", "lv"); lv.type = "button"; lv.innerHTML = FI.live; lv.setAttribute("aria-label", "Live"); lv.title = "Live";   // icon lang muna, wala pang function
-  fm.append(hb, tt, lv); top.append(fm);
+  if (DT()) fm.append(hb, tt, lv); else fm.append(hb, tt, bl, lv);
+  top.append(fm);
   // "Share something…"
   const cmp = el("div", "cmp"), ph = el("div", "cph", fmode === "clip" ? "Add a clip" : "Share something…"), gi = el("button", "pi2");
   ph.onclick = () => openDraft(); gi.type = "button"; gi.innerHTML = FI.photo; gi.onclick = () => pickMedia();
@@ -5020,7 +5054,7 @@ async function viewMine(kind) {
   const {data} = await sb.from("posts").select("*").eq("kind", kind).eq("user_id", me.id).order("created_at", {ascending: false}).limit(1), p = data && data[0];
   if (!p) return;
   if (kind === "clip") {
-    if (!feedOn()) setTab("feed");
+    if (!feedOn() || tab !== "feed") setTab("clips");
     if (fmode !== "clip") { fmode = "clip"; fposts = []; floading = true; feedDirty = true; render(); await loadFeed(); }
     const b = fb(); if (b) b.scrollTo({top: 0, behavior: "smooth"});
   } else { await postUrls(p); openPost(p.id, p); }
@@ -10065,39 +10099,6 @@ var C=[
     cam.tick = setInterval(function () { var s = Math.round((Date.now() - cam.t0) / 1000); tm.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); if (s >= 60) { try { cam.rec.stop(); } catch (e) {} } }, 300);
   }
   window.openCamera = openCamera;
-})();
-</script>
-<script>
-/* ===== FriendSpace extras 4: "Go Live" pill: lumalabas kapag pinindot ang Newsfeed sa ibabang nav, nawawala pagkalipas ng 5 segundo. Wala pang function. ===== */
-(function () {
-  var css = document.createElement("style");
-  css.textContent = [
-    "#golive{position:fixed;z-index:60;left:50%;bottom:90px;transform:translate(-50%,10px);display:flex;align-items:center;gap:10px;padding:9px 20px 9px 14px;border-radius:16px;",
-    "background:var(--cd,#131416);color:var(--tx,#fff);border:2px solid var(--accent,#7c3aed);box-shadow:0 6px 22px rgba(0,0,0,.45),0 0 0 3px color-mix(in srgb,var(--accent,#7c3aed) 22%,transparent);",
-    "font-size:17px;font-weight:800;letter-spacing:.2px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}",
-    "#golive.show{opacity:1;transform:translate(-50%,0)}",
-    "#golive svg{width:30px;height:26px;flex:none;color:var(--accent,#7c3aed)}"
-  ].join("");
-  document.head.appendChild(css);
-  var el = document.createElement("div"); el.id = "golive"; el.setAttribute("aria-hidden", "true");
-  el.innerHTML = '<svg viewBox="0 0 30 26" fill="none"><rect x="1" y="6" width="18" height="15" rx="3.8" fill="currentColor"/><path d="M21 11.5l7.5-4.3v11.6L21 14.5z" fill="currentColor"/><circle cx="26.5" cy="5" r="3.4" fill="#f02849" stroke="var(--cd,#131416)" stroke-width="1.6"/></svg><span>Go Live</span>';
-  document.body.appendChild(el);
-  var timer = null;
-  function place(btn) {
-    var nav = btn.parentElement, r = nav ? nav.getBoundingClientRect() : btn.getBoundingClientRect(), b = btn.getBoundingClientRect();
-    el.style.bottom = Math.max(8, Math.round(window.innerHeight - r.top + 8)) + "px";
-    var half = el.offsetWidth / 2, x = Math.min(window.innerWidth - half - 8, Math.max(half + 8, b.left + b.width / 2));
-    el.style.left = Math.round(x) + "px";
-  }
-  function show(btn) {
-    try { if (typeof DT === "function" && DT()) return; } catch (e) {}   // sa desktop view ay wala ito
-    place(btn); el.classList.add("show"); clearTimeout(timer);
-    timer = setTimeout(function () { el.classList.remove("show"); }, 5000);
-  }
-  document.addEventListener("click", function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('.tab[data-t="feed"]') : null;
-    if (b) show(b);
-  }, true);
 })();
 </script>
 <script>
