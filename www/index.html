@@ -22,12 +22,12 @@
 })();</script>
 <title>FriendSpace – Chat, share posts, clips and stories with friends</title>
 <meta name="description" content="FriendSpace is a social app for chatting with friends, group chats, sharing posts, clips and stories. Sign up free.">
-<link rel="canonical" href="https://chatterverse.jonjonsanjose11.workers.dev/">
+<link rel="canonical" href="https://friendspace.social-dev.workers.dev/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="FriendSpace">
 <meta property="og:title" content="FriendSpace – Chat, share posts, clips and stories">
 <meta property="og:description" content="Chat with friends, join group chats, and share posts, clips and stories on FriendSpace.">
-<meta property="og:url" content="https://chatterverse.jonjonsanjose11.workers.dev/">
+<meta property="og:url" content="https://friendspace.social-dev.workers.dev/">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#000000">
 <style>
@@ -7104,7 +7104,7 @@ async function openFriendSpaceAI() {
       const { data: sessionData, error: sessionError } = await sb.auth.getSession();
       const accessToken = sessionData?.session?.access_token;
       if (sessionError || !accessToken) throw new Error("Your session expired. Please sign in again.");
-      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
         method: "POST",
         headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ action: "load" })
@@ -7149,7 +7149,7 @@ async function openFriendSpaceAI() {
         throw new Error("Your session expired. Please sign in again.");
       }
 
-      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
         method: "POST",
         signal: controller.signal,
         headers: {
@@ -7199,7 +7199,7 @@ async function openFriendSpaceSupport(container) {
   const setComposer=(enabled)=>{input.disabled=!enabled;send.disabled=!enabled;if(enabled)input.focus();};
   const bubble=(role,text)=>{const b=el("div","cv-ai-bubble "+role);b.textContent=text;transcript.append(b);transcript.scrollTop=transcript.scrollHeight};
   const announceSupportJoined=()=>{if(supportAgentJoined)return;supportAgentJoined=true;bubble("system","A support representative replied. You can now send a message.");};
-  const SUPPORT_WORKER_URL="https://chatterverse-media.jonjonsanjose11.workers.dev";
+  const SUPPORT_WORKER_URL="https://chatterverse-media.social-dev.workers.dev";
   const call=async(action,payload={})=>{
     const {data:sessionData,error:sessionError}=await sb.auth.getSession();
     const accessToken=sessionData?.session?.access_token;
@@ -7792,7 +7792,7 @@ const urls = {}, uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now
 // photo/video it already downloaded, instead of downloading it again after every refresh (that was using up Supabase egress).
 const URL_TTL = 7 * 864e5, URL_KEY = "imgurl:";
 // ---- Media storage: new uploads go to Cloudflare R2 (through the chatterverse-media Worker). Old files stay in Supabase until migrated. ----
-const MEDIA_API = "https://chatterverse-media.jonjonsanjose11.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
+const MEDIA_API = "https://chatterverse-media.social-dev.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
 const R2_ALL = true;  // set to true AFTER running migrate-to-r2.mjs, so old files are also read from R2
 const isR2 = p => R2_ALL || /(^|\/)r_[^/]*$/.test(p || "");
 const rp = p => p.replace(/([^/]+)$/, "r_$1");
@@ -11434,4 +11434,226 @@ function fsMenuClose(){
   }).observe(m,{attributes:true,attributeFilter:["class"]});
 })();
 </script>
+<style id="clipfx">
+html.dt #feedc .rl .ov,html.dt #feedc .rl .sd{transition:opacity .28s ease,transform .38s cubic-bezier(.2,.8,.2,1)}
+html.dt #feedc .rl.fsx:not(.fsin) .ov,html.dt #feedc .rl.fsx:not(.fsin) .sd{opacity:0;transform:translateY(14px)}
+html.dt #feedc .rl .rmute{transition:opacity .2s,transform .15s}
+@media(hover:hover){html.dt #feedc .rl.fsx:not(:hover):not(.paused) .rmute:not(:focus-visible){opacity:0}}
+html.dt #feedc .rl .sd>button,html.dt #feedc .rl .rmute{transition:transform .18s cubic-bezier(.34,1.56,.64,1),filter .15s,opacity .2s}
+html.dt #feedc .rl .sd>button:hover,html.dt #feedc .rl .rmute:hover{transform:scale(1.1);filter:brightness(1.25)}
+html.dt #feedc .rl .sd>button:active,html.dt #feedc .rl .rmute:active{transform:scale(.88)}
+html.dt #feedc .rl video{position:relative;background:transparent}
+html.dt #feedc .rl>.fsamb{position:absolute;left:-10%;top:-10%;width:120%;height:120%;filter:blur(36px) brightness(.45);pointer-events:none}
+.fsflash{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;animation:fsflash .55s ease-out both}
+@keyframes fsflash{0%{opacity:0;transform:scale(.7)}25%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.35)}}
+html.dt:has(#feedc .rl) .pop.pmpop{animation:fspop .18s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fspop{from{opacity:0;scale:.92}}
+@media(prefers-reduced-motion:reduce){html.dt #feedc .rl *{transition:none!important}.fsflash,.pop.pmpop{animation:none!important}}
+</style>
+<script>
+(function(){   // desktop Clips: entrance, play/pause flash, ambient glow, maayos na pag-usog ng column
+  var box=document.getElementById("feedc"),app=document.getElementById("app");
+  if(!box||!app||!window.IntersectionObserver)return;
+  var cur=null,amb=document.createElement("canvas"),clickAt=0;
+  amb.className="fsamb";amb.width=32;amb.height=56;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    var on=e.intersectionRatio>=.6;e.target.classList.toggle("fsin",on);
+    if(on){cur=e.target;draw();}
+  });},{root:box,threshold:[0,.6]});
+  function tag(){box.querySelectorAll(".rl:not(.fsx)").forEach(function(r){r.classList.add("fsx");io.observe(r);});}
+  function draw(){
+    if(!DT()||!cur||!cur.isConnected||document.hidden)return;
+    var v=cur.querySelector("video");if(!v||v.readyState<2)return;
+    var c=amb.getContext("2d");
+    var k=Math.max(32/v.videoWidth,56/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;
+    c.drawImage(v,(32-w)/2,(56-h)/2,w,h);
+    if(amb.parentNode!==cur)cur.insertBefore(amb,cur.firstChild);
+  }
+  setInterval(function(){var v=cur&&cur.querySelector("video");if(v&&!v.paused)draw();},250);
+  box.addEventListener("loadeddata",draw,true);
+  box.addEventListener("click",function(e){if(e.target.closest(".rl")&&!e.target.closest("button,.sd,.ovh"))clickAt=Date.now();},true);
+  function flash(e){
+    var r=e.target.closest&&e.target.closest(".rl");if(!r)return;
+    var paused=e.type==="pause";r.classList.toggle("paused",paused);
+    if(!DT()||Date.now()-clickAt>800)return;   // sa click lang, hindi habang nag-i-scroll
+    var f=document.createElement("div");f.className="fsflash";
+    f.innerHTML='<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="'+(paused?"M7 5h4v14H7zM13 5h4v14h-4z":"M8 5v14l11-7z")+'"/></svg>';
+    r.appendChild(f);setTimeout(function(){f.remove();},600);
+  }
+  box.addEventListener("play",flash,true);box.addEventListener("pause",flash,true);
+  new MutationObserver(tag).observe(box,{childList:true});
+  // dumudulas ang Clips column kapag nagbukas o nagsara ang comments panel
+  var left=0,was=app.classList.contains("cmo");
+  function measure(){left=box.getBoundingClientRect().left;}
+  new MutationObserver(function(){
+    var is=app.classList.contains("cmo");
+    if(is===was)return;was=is;
+    var old=left;measure();
+    if(DT()&&old&&left&&box.querySelector(".rl")&&box.animate&&!matchMedia("(prefers-reduced-motion:reduce)").matches)
+      box.animate([{transform:"translateX("+(old-left)+"px)"},{transform:"none"}],{duration:280,easing:"cubic-bezier(.2,.8,.2,1)"});
+  }).observe(app,{attributes:true,attributeFilter:["class"]});
+  window.addEventListener("resize",measure);
+  box.addEventListener("pointerenter",measure);
+  tag();measure();
+})();
+</script>
+<style id="clipyt">
+html.dt .app.fsclips #rrail{display:none}
+html.dt #feedc .rl{container-type:size;background:transparent;overflow:visible;border-radius:0;margin:0 0 10px}
+html.dt #feedc .rl>*{--cw:min(calc(100cqh * .5625),calc(100cqw - 180px));--l:calc((100cqw - var(--cw) - 70px) / 2)}
+html.dt #feedc .rl>video{position:absolute;left:var(--l);top:0;width:var(--cw);height:100%;background:#000;border-radius:16px}
+html.dt #feedc .rl>.fsamb{left:var(--l);top:0;width:var(--cw);height:100%;filter:blur(40px) brightness(.6);border-radius:16px}
+html.dt #feedc .rl>.ov{left:calc(var(--l) + 14px);right:auto;width:calc(var(--cw) - 28px);bottom:44px}
+html.dt #feedc .rl>.sd{flex-direction:column;left:calc(var(--l) + var(--cw) + 10px);right:auto;top:auto;bottom:0;width:62px;gap:10px;padding:10px 4px;justify-content:flex-end}
+html.dt #feedc .rl>.sd>button{flex:none;width:52px}
+html.dt #feedc .rl>.sd .rplus{right:auto;left:50%;transform:translateX(-50%)}
+html.dt #feedc .rl>.rpl{left:calc(var(--l) + 12px);top:62px}
+html.dt #feedc .rl>.rmute{position:absolute;left:calc(var(--l) + 58px);top:12px;right:auto;bottom:auto;width:40px;height:40px;margin:0;padding:0;border-radius:50%;z-index:3;opacity:1!important}
+html.dt #feedc .rl .ytb{position:absolute;top:12px;width:40px;height:40px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer}
+html.dt #feedc .rl .ytb svg{width:22px;height:22px;filter:none}
+html.dt #feedc .rl .ytb:hover{filter:brightness(1.5)}
+html.dt #feedc .rl>.ytplay{left:calc(var(--l) + 12px)}
+html.dt #feedc .rl>.rdots{left:calc(var(--l) + var(--cw) - 52px)}
+html.dt #feedc .rl>.ytfull{left:calc(var(--l) + var(--cw) - 98px)}
+html.dt #feedc .rl>.ytvol{position:absolute;left:calc(var(--l) + 104px);top:22px;width:80px;z-index:3;opacity:0;transition:opacity .2s;accent-color:#fff;padding:0;background:transparent}
+html.dt #feedc .rl>.rmute:hover+.ytvol,html.dt #feedc .rl>.ytvol:hover,html.dt #feedc .rl>.ytvol:focus-visible{opacity:1}
+html.dt #feedc .rl>.ytbar{position:absolute;left:calc(var(--l) + 12px);width:calc(var(--cw) - 24px);bottom:6px;display:flex;align-items:center;gap:8px;z-index:3;font-size:12px;text-shadow:0 1px 2px #000}
+html.dt #feedc .rl>.ytbar input{flex:1;min-width:0;padding:0;margin:0;height:18px;background:transparent;accent-color:var(--accent,#7c3aed);cursor:pointer}
+html.dt #feedc .rl>.ytnav{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px}
+html.dt #feedc .rl>.ytnav button{width:48px;height:48px;border-radius:50%;padding:0;background:var(--bg2);color:var(--tx);font-size:22px}
+html.dt #feedc .rl:fullscreen{height:100vh;margin:0;background:#000}
+</style>
+<script>
+(function(){   // desktop Clips: play, volume, seek, full screen, 3 dots sa taas, arrows
+  var box=document.getElementById("feedc"),app=document.getElementById("app");
+  if(!box||!app)return;
+  var PLAY="M8 5v14l11-7z",PAUSE="M7 5h4v14H7zM13 5h4v14h-4z",vol=1;
+  function icon(d){return '<svg viewBox="0 0 24 24" fill="currentColor"><path d="'+d+'"/></svg>';}
+  function mk(tag,cls,label){var e=document.createElement(tag);e.className=cls;if(tag==="button")e.type="button";if(label){e.setAttribute("aria-label",label);e.title=label;}return e;}
+  function time(t){t=Math.floor(t||0);return Math.floor(t/60)+":"+("0"+t%60).slice(-2);}
+  function leave(){}
+  function current(){var t=box.getBoundingClientRect().top;return [].slice.call(box.querySelectorAll(".rl")).sort(function(a,b){return Math.abs(a.getBoundingClientRect().top-t)-Math.abs(b.getBoundingClientRect().top-t);})[0];}
+  var keep=null;
+  document.addEventListener("fullscreenchange",function(){
+    document.documentElement.classList.toggle("fsfull",!!document.fullscreenElement&&!!keep);
+    var r=keep;if(!document.fullscreenElement)keep=null;
+    if(r)setTimeout(function(){r.scrollIntoView({block:"start"});},80);
+  });
+  function step(r,d){var a=[].slice.call(box.querySelectorAll(".rl")),n=a[a.indexOf(r)+d];if(n)n.scrollIntoView({behavior:"smooth",block:"start"});}
+  function build(r){
+    var v=r.querySelector("video");if(!v||r.dataset.yt)return;r.dataset.yt="1";
+    var play=mk("button","ytb ytplay","Play or pause"),full=mk("button","ytb ytfull","Full screen"),
+        slider=mk("input","ytvol","Volume"),bar=mk("div","ytbar"),seek=mk("input","ytseek","Seek"),tm=mk("span",""),nav=mk("div","ytnav");
+    play.innerHTML=icon(v.paused?PLAY:PAUSE);
+    play.onclick=function(){if(v.paused)v.play().catch(function(){});else v.pause();};
+    v.addEventListener("play",function(){play.innerHTML=icon(PAUSE);v.volume=vol;});
+    v.addEventListener("pause",function(){play.innerHTML=icon(PLAY);});
+    full.innerHTML=icon("M4 4h6v2H6v4H4zM14 4h6v6h-2V6h-4zM4 14h2v4h4v2H4zM18 14h2v6h-6v-2h4z");
+    full.onclick=function(){keep=current();if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();};
+    slider.type="range";slider.min=0;slider.max=1;slider.step=.05;slider.value=vol;
+    slider.oninput=function(){
+      vol=+slider.value;clipMuted=vol===0;
+      box.querySelectorAll(".rl video").forEach(function(x){x.volume=vol;x.muted=clipMuted;});
+      box.querySelectorAll(".rmute").forEach(function(b){b.textContent=clipMuted?"🔇":"🔊";});
+      box.querySelectorAll(".ytvol").forEach(function(x){x.value=vol;});
+    };
+    seek.type="range";seek.min=0;seek.max=1000;seek.value=0;
+    function tick(){var d=v.duration||0;if(d)seek.value=v.currentTime/d*1000;seek.style.setProperty("--p",(seek.value/10)+"%");tm.textContent=time(v.currentTime)+" / "+time(d);}
+    seek.oninput=function(){if(v.duration)v.currentTime=seek.value/1000*v.duration;};
+    v.addEventListener("timeupdate",tick);v.addEventListener("loadedmetadata",tick);tick();
+    bar.append(seek,tm);
+    [["↑",-1,"Previous clip"],["↓",1,"Next clip"]].forEach(function(a){var b=mk("button","",a[2]);b.textContent=a[0];b.onclick=function(){step(r,a[1]);};nav.appendChild(b);});
+    var mute=r.querySelector(".rmute"),dots=r.querySelector(".rdots");
+    if(mute)mute.after(slider);else r.appendChild(slider);
+    if(dots){r.appendChild(dots);dots.classList.add("ytb");dots.addEventListener("click",leave,true);}   // 3 dots: inilipat sa taas ng video
+    r.append(play,full,bar,nav);
+    [play,full,slider,bar,nav].forEach(function(e){e.addEventListener("click",function(x){x.stopPropagation();});});
+    var sd=r.querySelector(".sd");if(sd)sd.addEventListener("click",leave,true);
+  }
+  function run(){
+    var clips=DT()&&fmode==="clip";   // naiiwan ang Clips column kahit ibang tab ang bukas
+    app.classList.toggle("fsclips",clips&&tab==="feed");
+    if(clips)box.querySelectorAll(".rl").forEach(build);
+  }
+  new MutationObserver(run).observe(box,{childList:true});
+  var nav=document.getElementById("tabs");if(nav)new MutationObserver(run).observe(nav,{subtree:true,attributes:true,attributeFilter:["class"]});
+  window.addEventListener("dtchange",run);
+  run();
+})();
+</script>
+<style id="clipyt2">
+html.dt .app.fsclips #feedc{overflow-x:hidden;scrollbar-width:none}
+html.dt .app.fsclips #feedc::-webkit-scrollbar{display:none}
+html.dt #feedc .rl>.fsamb{display:none}
+html.dt #feedc .rl>.sd{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;gap:8px;padding:0}
+html.dt #feedc .rl>.sd>button{color:var(--tx);text-shadow:none;gap:4px;padding:0;min-height:0;background:none}
+html.dt #feedc .rl>.sd>button>svg{box-sizing:content-box;width:24px;height:24px;padding:11px;border-radius:50%;background:var(--bg2);border:1px solid var(--line);filter:none}
+html.dt #feedc .rl>.sd>button.rpb.on{color:var(--accent,#7c3aed)}
+html.dt #feedc .rl>.ytnav button{background:var(--bg2);color:var(--tx);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.18)}
+</style>
+<style id="clipyt3">
+html.dt .app.fsclips #feedc{grid-column:2 / -1;justify-self:stretch;width:100%}
+html.dt .app.fsclips.cmo #feedc{justify-self:start;width:calc(100% - var(--cmw,380px))}
+html.dt #feedc .rl::before,html.dt #feedc .rl::after{display:none!important}
+html.dt #feedc .rl{height:calc(100% - var(--ftop,14px) - 14px);margin-bottom:14px}
+html.dt #feedc .rl>*{--cw:min(calc(100cqh * .5625),calc(100cqw - 200px));--l:calc((100cqw - var(--cw)) / 2)}
+html.dt #feedc .rl>.ov{left:max(12px,calc(var(--l) - 350px));width:min(330px,calc(var(--l) - 24px));bottom:20px;color:var(--tx);text-shadow:none}
+html.dt #feedc .rl>.ov .t1{color:var(--tx)}
+html.dt #feedc .rl>.sd{left:calc(var(--l) + var(--cw) + 14px);width:56px;gap:10px}
+html.dt #feedc .rl>.sd>button{width:56px;font-size:12px}
+html.dt #feedc .rl>.sd>button>svg{width:26px;height:26px;border:0}
+html.dt #feedc .rl>.ytnav{right:24px;gap:16px}
+html.dt #feedc .rl>.ytnav button{width:56px;height:56px;font-size:24px}
+html.dt #feedc .rl>.rmute{font-size:18px;filter:grayscale(1) brightness(2.5)}
+html.dt #feedc .rl>.rdots svg{transform:rotate(90deg)}
+html.dt #feedc .rl>.ytbar{left:var(--l);width:var(--cw);bottom:0;height:14px;align-items:flex-end;padding:0 8px;box-sizing:border-box}
+html.dt #feedc .rl>.ytbar input{-webkit-appearance:none;appearance:none;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent,#7c3aed) var(--p,0%),rgba(255,255,255,.4) var(--p,0%));margin-bottom:3px}
+html.dt #feedc .rl>.ytbar input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:var(--accent,#7c3aed);opacity:0}
+html.dt #feedc .rl>.ytbar:hover input::-webkit-slider-thumb{opacity:1}
+html.dt #feedc .rl>.ytbar span{display:none;color:#fff;margin-bottom:6px}
+html.dt #feedc .rl>.ytbar:hover{height:30px}
+html.dt #feedc .rl>.ytbar:hover span{display:inline}
+html.fsfull #dtbar{display:none}
+html.fsfull #app{transform:none!important}
+html.dt.fsfull .app.fsclips #feedc{position:fixed;inset:0;width:100%;z-index:65;background:var(--pg)}
+html.dt.fsfull .app.fsclips.cmo #feedc{width:calc(100% - var(--cmw,380px))}
+html.fsfull .sheetbg.cmside{top:0}
+</style>
+<style id="clipyt4">
+html.dt .app.fsclips #feedc>.ftop>.cmp{width:clamp(260px,100% - 580px,380px);margin:0 auto 10px;box-sizing:border-box}
+html.dt #feedc:has(.rl){overflow-x:hidden}
+html.dt #feedc .rl>.sd>button.on{color:#f02849}
+@container (max-width:760px){
+html.dt #feedc .rl>*{--cw:min(calc(100cqh * .5625),calc(100cqw - 150px));--l:calc((100cqw - var(--cw) - 70px) / 2)}
+html.dt #feedc .rl>.ov{left:calc(var(--l) + 12px);width:calc(var(--cw) - 24px);bottom:22px;color:#fff;text-shadow:0 1px 3px #000}
+html.dt #feedc .rl>.ov .t1{color:#fff}
+html.dt #feedc .rl>.ytnav{right:6px}
+html.dt #feedc .rl>.ytnav button{width:46px;height:46px}
+}
+</style>
+<script>
+(function(){   // desktop: huwag hayaang pumailalim ang feed column sa Live button at pangalan
+  var app=document.getElementById("app"),f=document.getElementById("feedc"),t=null;
+  if(!app||!f)return;
+  function fit(){   // hindi ginagalaw ang lapad ng feed: ang pangalan sa taas ang lumiliit
+    t=null;
+    var w=document.getElementById("dtright")||document.getElementById("dtme"),h=document.documentElement;
+    h.classList.remove("fsnoname");
+    if(!w||!DT()||app.classList.contains("fsclips"))return;
+    var r=f.getBoundingClientRect(),q=w.getBoundingClientRect();
+    if(q.width&&r.width&&r.right>q.left-8&&r.left<q.right)h.classList.add("fsnoname");
+  }
+  function later(){if(!t)t=setTimeout(fit,60);}
+  var mo=new MutationObserver(later),nav=document.getElementById("tabs"),bar=document.getElementById("dtbar");
+  mo.observe(app,{attributes:true,attributeFilter:["class"],childList:true});
+  if(nav)mo.observe(nav,{subtree:true,attributes:true,attributeFilter:["class"]});
+  if(bar)mo.observe(bar,{subtree:true,childList:true});
+  if(window.ResizeObserver){var ro=new ResizeObserver(later);ro.observe(app);}
+  window.addEventListener("resize",later);window.addEventListener("dtchange",later);
+  document.addEventListener("fullscreenchange",later);
+  later();setTimeout(fit,1500);
+})();
+</script>
+<style>html.dt.fsnoname #dtme .dtn{display:none}html.dt.fsnoname #dtme{padding-left:4px;padding-right:4px}</style>
+<style>html.dt #feedc:has(.rl){scrollbar-width:none}html.dt #feedc:has(.rl)::-webkit-scrollbar{display:none}</style>
 </body></html>
