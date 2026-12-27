@@ -3038,7 +3038,7 @@ async function loadFrames(ids) {
     (r.data || []).forEach(p => { if (p.avatar_frame) avatarFrame[p.id] = p.avatar_frame; else delete avatarFrame[p.id]; });
   } catch (e) {}
 }
-const avatar = (id, label, cls, pres, noFrame) => { const a = el("div", "av " + (cls || ""), label); a.style.background = colorFor(id); if (photoUrl[id]) { a.textContent = ""; a.style.background = 'url("' + photoUrl[id] + '") center/cover'; } if (pres && online.has(pres)) a.append(el("span", "odot")); if (!noFrame) { const fk = frameFor(id); if (fk) a.prepend(frameEl(fk)); } return a; };
+const avatar = (id, label, cls, pres, noFrame) => { const a = el("div", "av " + (cls || ""), label); if (id) a.dataset.uid = id; a.style.background = colorFor(id); if (photoUrl[id]) { a.textContent = ""; a.style.background = 'url("' + photoUrl[id] + '") center/cover'; } if (pres && online.has(pres)) a.append(el("span", "odot")); if (!noFrame) { const fk = frameFor(id); if (fk) a.prepend(frameEl(fk)); } return a; };
 const isVid = p => /\.(mp4|webm|mov|m4v)$/i.test(p || "");
 const clipTag = b => { const x = /^\[\[clip:([^\]]+)\]\]([\s\S]*)$/.exec(b || ""); return x ? {id: x[1], text: x[2].trim()} : null; };
 const storyTag = b => { const x = /^\[\[story:([^\]]+)\]\]([\s\S]*)$/.exec(b || ""); return x ? {id: x[1], text: x[2]} : null; };
@@ -4350,7 +4350,7 @@ function collage(p, urls) {
   });
   return g;
 }
-function povPaint() { if (!(pov && pov.box.isConnected)) return; const keep = pov.box.scrollTop; pov.box.replaceChildren(postCard(pov.p, true, false, true), ...(pov.inline ? [pov.head, pov.list] : [])); pov.box.scrollTop = keep; }
+function povPaint() { if (!(pov && pov.box.isConnected)) return; if (pov.paint) return pov.paint(); const keep = pov.box.scrollTop; pov.box.replaceChildren(postCard(pov.p, true, false, true), ...(pov.inline ? [pov.head, pov.list] : [])); pov.box.scrollTop = keep; }
 const CM_EMOJI = ["❤️", "🙌", "🔥", "👏", "😢", "🤩", "😮", "😂"];
 function closePov() { if (pov) { pov.ov.remove(); pov = null; if (DT()) { const cs = document.getElementById("sheet"); if (cs && cs.classList.contains("cmside")) closeSheet(); } } }
 async function openPost(id, seed, idx) {
@@ -4430,6 +4430,7 @@ async function loadFeed() {
   }
   { const sv = await sb.from("saved_posts").select("post_id,collection"); fsaveOK = !sv.error; fsaves = {}; (sv.data || []).forEach(x => (fsaves[x.post_id] = fsaves[x.post_id] || new Set()).add(x.collection)); }
   await loadReposts(mode);
+  if (window.fsgFeedLoad) await window.fsgFeedLoad(mode);
   await ensureNames([...fposts.flatMap(p => [p.user_id, ...(p.tags || [])]), ...Object.values(fcm).flat().map(c => c.user_id)]);
   await Promise.all(fposts.map(async p => { await postUrls(p); }));
   if (my !== fseq) return;
@@ -4738,13 +4739,17 @@ function feedRender() {
   // Facebook-style "Posting… Keep FriendSpace open." card while the upload runs in the background
   ppend.filter(e => e.kind === fmode).forEach(e => (fmode === "clip" ? top : box).append(pendBanner(e)));
   const vis = fposts.filter(p => !fhide.has(p.id) && !isGone(p));
-  if (!vis.length) box.append(floading ? spinEl() : el("div", "hint", fmode === "clip" ? "No clips yet. Add the first one!" : "No posts yet. Follow people or post something."));
+  // group posts (groups you joined) are mixed in by date
+  const mix = vis.map(p => ({t: p.created_at, draw: () => fmode === "clip" ? reel(p) : box.append(postCard(p))}));
+  if (window.fsgItems) mix.push(...window.fsgItems(fmode, box));
+  mix.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+  if (!mix.length) box.append(floading ? spinEl() : el("div", "hint", fmode === "clip" ? "No clips yet. Add the first one!" : "No posts yet. Follow people or post something."));
   if (fmode === "clip") {
     box.style.setProperty("--ftop", top.offsetHeight + "px");
-    vis.forEach((p, i) => { reel(p); if (i === 3 && vis.length > 4) box.append(friendspaceClipBannerAd()); });
+    mix.forEach((m, i) => { m.draw(); if (i === 3 && mix.length > 4) box.append(friendspaceClipBannerAd()); });
     watchReels(); return;
   }
-  vis.forEach((p, i) => { box.append(postCard(p)); if (i === 3 && vis.length > 4) box.append(friendspaceNativeAd()); });
+  mix.forEach((m, i) => { m.draw(); if (i === 3 && mix.length > 4) box.append(friendspaceNativeAd()); });
 }
 // ---------- Full-screen composer ("New post" / "New clip"), Facebook-style ----------
 (function () { const st = document.createElement("style"); st.textContent = `
@@ -5689,21 +5694,25 @@ function sheet(title) {
   hd.append(t, x); sh.append(hd, body); ov.append(sh); document.body.append(ov); return {sh, t, body};
 }
 const rpOpen = new Set();
-async function loadCL(ids) {
-  if (!ids.length) return; const r = await sb.from("comment_likes").select("comment_id,user_id").in("comment_id", ids.map(String)); clOK = !r.error; if (r.error) return;
-  ids.forEach(i => fcl[String(i)] = new Set()); (r.data || []).forEach(x => (fcl[x.comment_id] = fcl[x.comment_id] || new Set()).add(x.user_id));
+let gclOK = null;
+const clKey = (p, id) => (p && p.ct ? "g" : "") + id;
+async function loadCL(ids, p) {
+  if (!ids.length) return; const r = await sb.from(p && p.ct ? "fs_group_comment_likes" : "comment_likes").select("comment_id,user_id").in("comment_id", ids.map(String)); if (p && p.ct) gclOK = !r.error; else clOK = !r.error; if (r.error) return;
+  ids.forEach(i => fcl[clKey(p, i)] = new Set()); (r.data || []).forEach(x => (fcl[clKey(p, x.comment_id)] = fcl[clKey(p, x.comment_id)] || new Set()).add(x.user_id));
 }
-async function toggleCL(c, redraw) {
-  if (clOK === false) return alert("Comment likes aren't set up yet. Run clips_more.sql in the Supabase SQL Editor.");
-  const k = String(c.id), S = fcl[k] = fcl[k] || new Set(), on = S.has(me.id);
+async function toggleCL(c, redraw, p) {
+  const tb = p && p.ct ? "fs_group_comment_likes" : "comment_likes";
+  if (p && p.ct && gclOK === false) return alert("Run group_comments_parity.sql in the Supabase SQL Editor first.");
+  if (!(p && p.ct) && clOK === false) return alert("Comment likes aren't set up yet. Run clips_more.sql in the Supabase SQL Editor.");
+  const k = String(c.id), S = fcl[clKey(p, k)] = fcl[clKey(p, k)] || new Set(), on = S.has(me.id);
   on ? S.delete(me.id) : S.add(me.id); redraw();
-  const r = on ? await sb.from("comment_likes").delete().eq("comment_id", k).eq("user_id", me.id) : await sb.from("comment_likes").insert({comment_id: k});
+  const r = on ? await sb.from(tb).delete().eq("comment_id", k).eq("user_id", me.id) : await sb.from(tb).insert({comment_id: k});
   if (r.error) { on ? S.add(me.id) : S.delete(me.id); redraw(); alert(r.error.message); }
 }
 async function openCmts(p, onChange) {
   const {sh, t, body} = sheet("");
   const ov = sh.parentNode;
-  ov.classList.add("cm-sheet");
+  ov.classList.add("cm-sheet"); if (p.ct) ov.style.zIndex = 72;
   sh.classList.add("cm-panel");
   if (DT() && !dtFitsBoth() && $("#app").classList.contains("open")) $("#back").click();
   if (DT()) { sh.parentNode.classList.add("cmside"); $("#app").classList.add("cmo"); }
@@ -5718,19 +5727,21 @@ async function mountCmts(p, o) {
   const bar = el("div", "sbar"), rb = el("div", "t2"), inp = el("input"), snd = el("button", "sm", "Send");
   attachMention(inp); inp.placeholder = ph; inp.maxLength = 500; snd.type = "button"; rb.style.cssText = "padding:6px 14px 0;display:none;cursor:pointer";
   let reply = null;
-  const cmOK = c => { if (p.user_id !== me.id || c.user_id === me.id) return true; const w = S.public_comments || "everyone"; return w === "everyone" || (w === "friends" && isFriend(c.user_id)); };
-  const all = () => (fcm[p.id] || []).filter(cmOK), kids = id => all().filter(r => String(r.parent_id) === String(id));
+  const CK = p.ck || p.id;
+  const cmOK = c => { if (p.ct) return true; if (p.user_id !== me.id || c.user_id === me.id) return true; const w = S.public_comments || "everyone"; return w === "everyone" || (w === "friends" && isFriend(c.user_id)); };
+  const all = () => (fcm[CK] || []).filter(cmOK), kids = id => all().filter(r => String(r.parent_id) === String(id));
   const setReply = c => { reply = c; const n = c ? (names[c.user_id] || "Someone") : ""; rb.style.display = c ? "block" : "none"; rb.textContent = c ? "Replying to " + n + "  ✕" : ""; inp.placeholder = c ? "Reply to " + n + "…" : ph; if (c) inp.focus(); };
   rb.onclick = () => setReply(null);
   const row = (c, nested) => {
-    const nm = names[c.user_id] || "Someone", d = el("div", "fci2"), mid = el("div", "mid"), meta = el("div", "t2"), S = fcl[String(c.id)] || new Set(), on = S.has(me.id), hb = el("button", "chb" + (on ? " on" : "")), rp = el("button", "lnk", "Reply");
+    const nm = names[c.user_id] || "Someone", d = el("div", "fci2"), mid = el("div", "mid"), meta = el("div", "t2"), S = fcl[clKey(p, c.id)] || new Set(), on = S.has(me.id), hb = el("button", "chb" + (on ? " on" : "")), rp = el("button", "lnk", "Reply");
     if (nested) d.style.marginLeft = "44px";
-    rp.type = hb.type = "button"; rp.onclick = () => setReply(c); meta.append(document.createTextNode(agoS(c.created_at) + " · "), rp); if (c.user_id !== me.id) { const rpt = el("button", "lnk", "Report"); rpt.type = "button"; rpt.onclick = () => reportContent("comment", c.id, c.user_id, "(on post " + c.post_id + ") " + (c.body || ""), "Comments", {max: 600}); meta.append(document.createTextNode(" · "), rpt); }
+    rp.type = hb.type = "button"; rp.onclick = () => setReply(c); meta.append(document.createTextNode(agoS(c.created_at) + " · "), rp); if (c.user_id !== me.id) { const rpt = el("button", "lnk", "Report"); rpt.type = "button"; rpt.onclick = () => reportContent("comment", c.id, c.user_id, (p.ct ? "(on group post " : "(on post ") + c.post_id + ") " + (c.body || ""), "Comments", {max: 600}); meta.append(document.createTextNode(" · "), rpt); }
     mid.append(el("div", "t2", nm), mEl(null, c.body, "profile"), meta);
-    hb.innerHTML = (on ? FI.heartOn : FI.heart) + (S.size ? "<span>" + S.size + "</span>" : ""); hb.onclick = () => toggleCL(c, draw);
+    if (p.canDel && p.canDel(c)) { const del = el("button", "lnk", "Delete"); del.type = "button"; del.onclick = async () => { if (!confirm("Delete this comment?")) return; const r = await sb.from(p.ct).delete().eq("id", c.id); if (r.error) return alert(r.error.message); fcm[CK] = (fcm[CK] || []).filter(x => x.id !== c.id); draw(); if (onChange) onChange(); }; meta.append(document.createTextNode(" · "), del); }
+    hb.innerHTML = (on ? FI.heartOn : FI.heart) + (S.size ? "<span>" + S.size + "</span>" : ""); hb.onclick = () => toggleCL(c, draw, p);
     d.append(avatar(c.user_id, nm[0].toUpperCase(), "sm"), mid, hb); return d;
   };
-  const likesOf = c => (fcl[String(c.id)] || new Set()).size;
+  const likesOf = c => (fcl[clKey(p, c.id)] || new Set()).size;
   const draw = () => {
     const cm = all(), keep = sc.scrollTop; if (t) t.textContent = DT() ? "Comments " + cm.length : cm.length + (cm.length === 1 ? " comment" : " comments"); body.replaceChildren();
     let tops = cm.filter(c => !c.parent_id); const ord = o.order ? o.order() : "old";
@@ -5748,14 +5759,14 @@ async function mountCmts(p, o) {
     sc.scrollTop = keep;
   };
   const send = async txt => {
-    const b = (typeof txt === "string" ? txt : inp.value).trim(); if (!b) return; if (typeof txt !== "string") inp.value = ""; snd.disabled = true;
+    const b = (typeof txt === "string" ? txt : inp.value).trim(); if (!b) return; if (p.canCmt === false) return alert("Join the group first."); if (typeof txt !== "string") inp.value = ""; snd.disabled = true;
     const rowd = {post_id: p.id, body: b}; if (reply) rowd.parent_id = String(reply.parent_id || reply.id);
-    const {data, error} = await sb.from("post_comments").insert(rowd).select().single(); snd.disabled = false;
-    if (error) return alert(/CHATTER_COMMENTS_CLOSED/.test(error.message) ? "The owner has turned off comments on this post." : /CHATTER_COMMENTS_FRIENDS_ONLY/.test(error.message) ? "Only the post owner's friends can comment on this post." : /parent_id|column/i.test(error.message) ? "Replies aren't set up yet. Run clips_more.sql in the Supabase SQL Editor." : error.message);
-    (fcm[p.id] = fcm[p.id] || []).push(data); if (rowd.parent_id) rpOpen.add(rowd.parent_id); setReply(null); draw(); if (!rowd.parent_id && !(o.order && o.order() === "new")) sc.scrollTop = sc.scrollHeight; if (onChange) onChange();
+    const {data, error} = await sb.from(p.ct || "post_comments").insert(rowd).select().single(); snd.disabled = false;
+    if (error) return alert(/CHATTER_COMMENTS_CLOSED/.test(error.message) ? "The owner has turned off comments on this post." : /CHATTER_COMMENTS_FRIENDS_ONLY/.test(error.message) ? "Only the post owner's friends can comment on this post." : /parent_id|column/i.test(error.message) ? p.ct ? "Replies aren't set up yet. Run group_comments_parity.sql in the Supabase SQL Editor." : "Replies aren't set up yet. Run clips_more.sql in the Supabase SQL Editor." : error.message);
+    (fcm[CK] = fcm[CK] || []).push(data); if (rowd.parent_id) rpOpen.add(rowd.parent_id); setReply(null); draw(); if (!rowd.parent_id && !(o.order && o.order() === "new")) sc.scrollTop = sc.scrollHeight; if (onChange) onChange();
   };
   snd.onclick = () => send(); inp.onkeydown = e => { if (e.key === "Enter") send(); };
-  bar.append(inp, snd); o.footer.append(rb, bar); draw(); await loadCL(all().map(c => c.id)); draw();
+  bar.append(inp, snd); o.footer.append(rb, bar); draw(); await loadCL(all().map(c => c.id), p); draw();
   return {draw, send, inp};
 }
 const SHI = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 4l7 7-7 7v-4.2c-5 0-8.5 1.4-11 5.2.8-5.2 4-9.8 11-10.8V4z"/></svg>';
@@ -12137,7 +12148,7 @@ html.dt .side .tabs::before{box-sizing:border-box}
   function close(){if(box){box.remove();box=null;}var g=document.querySelector("#tabs .fsgtab");if(g)g.classList.remove("gon");}
   document.addEventListener("click",function(e){   // isara kapag lumipat sa ibang tab
     if(box&&e.target.closest&&e.target.closest("#tabs button:not(.fsgtab)"))close();
-    else if(!box&&window.fsgClose&&document.getElementById("fsg")&&e.target.closest&&e.target.closest("#tabs button:not(.fsgtab)"))fsgClose();
+    else if(!box&&window.fsgClose&&document.getElementById("fsg")&&e.target.closest&&e.target.closest("#tabs button:not(.fsgtab)")&&!(typeof DT==="function"&&DT()&&/^(Messages|People|Notifications)/.test(e.target.closest("button").textContent.trim())))fsgClose();
   },true);
   document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(box)return close();var a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!typing&&!document.getElementById("fsgv")&&window.fsgClose&&document.getElementById("fsg"))fsgClose();});   // desktop: Esc closes Groups
   function av(t){return h("div","gav",(t||"?").slice(0,1).toUpperCase());}
@@ -12207,12 +12218,11 @@ html.dt .side .tabs::before{box-sizing:border-box}
     var nav=document.getElementById("tabs");
     if(nav&&!nav.querySelector(".fsgtab")){var s=btn("","fsgtab",function(){if(!me)return;if(window.fsgOpen)fsgOpen();else home();});s.innerHTML='<span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="11" r="2"/><circle cx="19" cy="11" r="2"/><path d="M7 20a5 5 0 0 1 10 0M2 19a3.500 3.500 0 0 1 4-3M22 19a3.500 3.500 0 0 0-4-3"/></svg></span>Groups';nav.appendChild(s);}
     var m=document.querySelector("#mnu .mw");
-    if(m&&!m.querySelector(".fsgm"))m.appendChild(btn("👥 Groups","fsgm",function(){closeMenu();if(me)home();}));
+    if(m&&!m.querySelector(".fsgm"))m.appendChild(btn("👥 Groups","fsgm",function(){closeMenu();if(me){if(window.fsgOpen)fsgOpen();else home();}}));
   }
   var mn=document.getElementById("mnu");if(mn)new MutationObserver(entry).observe(mn,{childList:true,subtree:true});entry();
   new MutationObserver(function(){var t=document.querySelector("#tabs .fsgtab");if(t)t.classList.toggle("gon",!!document.getElementById("fsg"));}).observe(document.body,{childList:true});
-  var gid=null;try{gid=new URLSearchParams(location.search).get("group");}catch(e){}
-  if(gid){var n=0,iv=setInterval(function(){if(++n>90)return clearInterval(iv);if(!me)return;clearInterval(iv);try{history.replaceState(null,"",location.pathname);}catch(e){}page(gid);},1000);}
+  /* invite links (?group=) are handled by the newer Groups script below */
 })();
 </script>
 <!-- FriendSpace Groups -->
@@ -12289,8 +12299,8 @@ html.dt .side .tabs::before{box-sizing:border-box}
   const add = (p, ...c) => (p.append(...c.filter(Boolean)), p);
   const div = (c, ...k) => add(E("div", c), ...k);
   const card = (...k) => div("c", ...k), none = x => card(E("div", null, x));
-  const shell = (title, back, ...extra) => { if (!root) { root = E("div"); root.id = "fsg"; document.body.append(root); } const w = div("w", div("h", B("←", back), E("b", null, title), ...extra)); root.replaceChildren(w); root.scrollTop = 0; return w; };
-  const close = () => { root && root.remove(); root = null; };
+  const shell = (title, back, ...extra) => { if (!root || !root.isConnected) { root = E("div"); root.id = "fsg"; document.body.append(root); } const w = div("w", div("h", B("←", back), E("b", null, title), ...extra)); root.replaceChildren(w); root.scrollTop = 0; return w; };
+  const close = () => { root && root.remove(); root = null; if (window.fsgFeedLoad) window.fsgFeedLoad(fmode).then(() => fkeep(() => {})); };
   const load = async (box, fn) => { try { await fn(); } catch (e) { box.append(none("Couldn't load: " + (e.message || e) + " (did you run the new SQL?)")); } };
   const names = async ids => ids.length ? Object.fromEntries((await Q(from("profiles").select("id,username").in("id", [...new Set(ids)]))).map(p => [p.id, p.username])) : {};
   const av = (t, url) => { const a = E("div", "a", url ? "" : (t || "?")[0].toUpperCase()); if (url) a.style.backgroundImage = `url("${encodeURI(url)}")`; return a; };
@@ -12318,6 +12328,161 @@ html.dt .side .tabs::before{box-sizing:border-box}
     rel: (a, b) => (score(b) + 1) / (1 + (Date.now() - new Date(b.created_at)) / 864e5) - (score(a) + 1) / (1 + (Date.now() - new Date(a.created_at)) / 864e5)};
 
   const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
+  // full-screen composer, same look as the newsfeed "Share something…"
+  function gCompose(g, myName, after, pick) {
+    closeComposer();
+    let ms = [], urls = [], busy = false, feel = "", loc = ""; const tags = new Set();
+    const ov = E("div", "cmpov"), box = E("div", "cmpi"), hd = E("div", "cmph"), x = E("button", "x", "✕"), body = E("div", "cmpb");
+    ov.id = "cmpov"; x.type = "button"; x.setAttribute("aria-label", "Close"); hd.append(x, E("b", null, "New post"));
+    const u = E("div", "cmpu"), wh = E("div"); wh.append(E("div", "nm", myName), E("small", null, (g.privacy === "private" ? "🔒 " : "🌐 ") + g.name));
+    u.append(avatar(me.id, myName[0].toUpperCase(), "fa"), wh);
+    const chips = E("div", "cmpc"), peopleBtn = E("button", null, "👥 People"), feelBtn = E("button", null, "😊 Feeling/activity"), locBtn = E("button", null, "📍 Location");
+    const pp = E("div", "cmpp hide"), fp = E("div", "cmpp hide"), lp = E("div", "cmpp hide"), locIn = E("input");
+    const toggle = q => [pp, fp, lp].forEach(n => n.classList.toggle("hide", n !== q || !n.classList.contains("hide")));
+    peopleBtn.type = feelBtn.type = locBtn.type = "button";
+    peopleBtn.onclick = () => toggle(pp); feelBtn.onclick = () => toggle(fp); locBtn.onclick = () => toggle(lp);
+    const friends = fr.filter(q => q.status === "accepted").map(q => q.requester === me.id ? q.addressee : q.requester);
+    friends.forEach(id => { const l = E("label"), c = E("input"); c.type = "checkbox"; c.onchange = () => { c.checked ? tags.add(id) : tags.delete(id); peopleBtn.textContent = "👥 People" + (tags.size ? " · " + tags.size : ""); }; l.append(c, E("span", null, names[id] || "Someone")); pp.append(l); });
+    ["😊 happy", "🥰 loved", "😍 excited", "😎 cool", "😴 tired", "😢 sad", "😡 angry", "🤒 sick", "🙏 blessed", "🎉 celebrating", "🍽️ eating", "✈️ traveling", "🎮 playing", "📚 studying", "💼 working"].forEach(v => {
+      const [em, word] = v.split(" "), b = E("button", null, v); b.type = "button"; b.style.cssText = "margin:3px;border:0;border-radius:999px;padding:7px 12px;background:var(--bg);color:var(--tx);cursor:pointer";
+      b.onclick = () => { const val = em + " feeling " + word; feel = feel === val ? "" : val; feelBtn.textContent = feel || "😊 Feeling/activity"; fp.classList.add("hide"); paint(); }; fp.append(b);
+    });
+    locIn.placeholder = "Where are you?"; locIn.maxLength = 60; locIn.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:inherit";
+    locIn.oninput = () => { loc = locIn.value.trim(); locBtn.textContent = loc ? "📍 " + loc : "📍 Location"; paint(); }; lp.append(locIn);
+    if (friends.length) chips.append(peopleBtn); chips.append(feelBtn, locBtn);
+    const t = E("textarea", "cmpt"), media = E("div"); t.placeholder = "Write something…"; t.maxLength = 1700; t.rows = 4; attachMention(t);
+    body.append(u, chips, pp, fp, lp, t, media);
+    const ft = E("div", "cmpf"), pb = E("button", "ic"), vb = E("button", "ic"), go = E("button", "go", "Post"), fi = file("image/*");
+    pb.type = vb.type = go.type = "button"; pb.innerHTML = FI.photo; pb.setAttribute("aria-label", "Photo"); vb.setAttribute("aria-label", "Clip");
+    vb.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10.5 5-3v9l-5-3z"/></svg>';
+    fi.style.display = "none";
+    const choose = accept => { if (busy) return; fi.accept = accept; fi.multiple = accept !== "video/*"; fi.click(); };
+    pb.onclick = () => choose("image/*"); vb.onclick = () => choose("video/*");
+    const clear = () => { urls.forEach(q => URL.revokeObjectURL(q)); urls = []; };
+    const paint = () => { go.disabled = busy || !(t.value.trim() || ms.length || feel || loc); go.textContent = busy ? "Posting…" : "Post"; };
+    const paintMedia = () => {
+      clear(); media.replaceChildren();
+      if (ms.length) {
+        const gr = E("div", "cmpm" + (ms.length === 1 ? " one" : ""));
+        ms.forEach((m, i) => { const src = URL.createObjectURL(m), vid = m.type.startsWith("video"), pv = E("div", "pv"), el0 = E(vid ? "video" : "img"), rm = E("button", "rm", "✕");
+          urls.push(src); el0.src = src; if (vid) { el0.controls = true; el0.playsInline = true; el0.muted = true; }
+          rm.type = "button"; rm.onclick = () => { if (busy) return; ms.splice(i, 1); paintMedia(); }; pv.append(el0, rm); gr.append(pv); });
+        media.append(gr);
+      }
+      paint();
+    };
+    fi.onchange = () => {
+      const fl = [...fi.files]; fi.value = ""; if (!fl.length) return;
+      const vid = fl.find(q => q.type.startsWith("video"));
+      if (vid) ms = [vid];
+      else { const all = ms.filter(q => q.type.startsWith("image")).concat(fl.filter(q => q.type.startsWith("image"))); if (all.length > 10) alert("You can add up to 10 photos."); ms = all.slice(0, 10); }
+      paintMedia();
+    };
+    const done = () => { clear(); ov.remove(); };
+    x.onclick = async () => { if (busy) return; if ((t.value.trim() || ms.length) && !(await appConfirm("Discard post?", "Your draft will be deleted.", "Discard"))) return; done(); };
+    t.oninput = () => { t.style.height = "auto"; t.style.height = Math.max(120, t.scrollHeight) + "px"; paint(); };
+    go.onclick = async () => {
+      busy = true; paint();
+      try {
+        const up = [];
+        for (let m of ms) {
+          if (m.type.startsWith("video")) { const r = await compressVideo(m, vidStatus); if (r.blob !== m) m = new File([r.blob], "clip." + r.ext, {type: r.type}); }
+          up.push(await upload(m));
+        }
+        const extra = [feel, loc && "📍 " + loc, tags.size && "with " + [...tags].map(id => "@" + names[id]).join(", ")].filter(Boolean).join(" · ");
+        const row0 = {group_id: g.id, body: [t.value.trim(), extra].filter(Boolean).join("\n").slice(0, 2000), media: up[0] || null, media_type: ms.length ? (ms[0].type.startsWith("video") ? "video" : "image") : null};
+        if (up.length > 1) row0.media_urls = up;
+        await Q(from("fs_group_posts").insert(row0));
+        done(); after();
+      } catch (e) {
+        busy = false; paint();
+        alert(/media_urls/.test(e.message || "") ? "Run group_posts_parity.sql to enable multiple photos." : e.message || "Something went wrong");
+      }
+    };
+    ft.append(pb, vb, E("div", "sp"), go, fi); box.append(hd, body, ft); ov.append(box); document.body.append(ov);
+    paint(); if (pick) choose(pick); else setTimeout(() => t.focus(), 60);
+  }
+
+  // group posts for the newsfeed (photos/text) and Clips (videos)
+  let fed = [];
+  window.fsgFeedLoad = async mode => {
+    try {
+      const mine = await Q(from("fs_group_members").select("*").eq("user_id", me.id));
+      const ids = mine.map(m => m.group_id);
+      if (!ids.length) { fed = []; return; }
+      let q = from("fs_group_posts").select("*").in("group_id", ids);
+      q = mode === "clip" ? q.eq("media_type", "video") : q.or("media_type.is.null,media_type.neq.video");
+      const [groups, posts] = await Promise.all([Q(from("fs_groups").select("*").in("id", ids)), Q(q.order("created_at", {ascending: false}).limit(40))]);
+      const who = await extras(posts);
+      await ensureNames(posts.flatMap(p => [p.user_id, ...p.coms.map(x => x.user_id)]));
+      fed = posts.map(p => ({p, who, mode, g: groups.find(x => x.id === p.group_id), admin: mine.find(m => m.group_id === p.group_id)?.role === "admin"})).filter(x => x.g);
+    } catch (e) { fed = []; console.warn("group feed:", e.message || e); }
+  };
+  window.fsgItems = (mode, box) => fed.filter(x => x.mode === mode).map(x => ({t: x.p.created_at, draw: () => box.append(mode === "clip" ? gReel(x) : gFeedCard(x))}));
+  function gFeedCard({p, g, who, admin}) {
+    p.inFeed = true;
+    const redraw = async () => { await window.fsgFeedLoad("post"); fkeep(() => {}); };
+    return postCard(p, g, who, admin, true, redraw, u => openProfile(u), () => {});
+  }
+  function gReel({p, g, who, admin}) {
+    const r = E("div", "rl"), v = E("video"), ov = E("div", "ov"), sd = E("div", "sd");
+    v.src = p.media; v.loop = true; v.muted = clipMuted; v.playsInline = true; v.preload = "metadata";
+    const nm = who[p.user_id] || "Someone", top = E("div", "ovh"); top.append(E("div", "t1", g.name)); top.onclick = () => page(g.id);
+    const by = E("div", null, nm); by.style.cursor = "pointer"; by.onclick = () => openProfile(p.user_id);
+    ov.append(top, by, mEl("", p.body || "", "profile"));
+    const btn0 = (icon, text, fn) => { const b = E("button"); b.type = "button"; b.innerHTML = icon + "<span>" + text + "</span>"; b.onclick = fn; return b; };
+    const rav = E("div", "rav"); rav.append(avatar(p.user_id, nm[0].toUpperCase(), "fa"));
+    const liked = () => p.likes.some(l => l.user_id === me.id);
+    const lk = btn0("", "", () => like()), paintLk = () => { lk.innerHTML = (liked() ? FI.heartOn : FI.heart) + "<span>" + p.likes.length + "</span>"; };
+    const like = async () => {
+      const on = liked();
+      try {
+        await Q(on ? from("fs_group_likes").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_likes").insert({post_id: p.id}));
+        p.likes = on ? p.likes.filter(l => l.user_id !== me.id) : p.likes.concat({user_id: me.id, post_id: p.id}); paintLk();
+      } catch (e) { alert(e.message || "Something went wrong"); }
+    };
+    paintLk();
+    const cm = btn0(FI.cmt, p.coms.length, () => { asCmt(p, who, admin, true); openCmts(p, () => { p.coms = fcm[p.ck]; cm.innerHTML = FI.cmt + "<span>" + p.coms.length + "</span>"; }); });
+    const sh = btn0("↗", "Share", () => share(g.name, link(g, p)));
+    sd.append(rav, lk, cm, sh);
+    const mt = E("button", "rmute", clipMuted ? "🔇" : "🔊"); mt.type = "button";
+    mt.onclick = () => { clipMuted = !clipMuted; document.querySelectorAll(".rl video").forEach(x => x.muted = clipMuted); document.querySelectorAll(".rmute").forEach(n => n.textContent = clipMuted ? "🔇" : "🔊"); };
+    v.onclick = () => v.paused ? v.play().catch(() => {}) : v.pause();
+    r.append(v, ov, sd, mt); return r;
+  }
+
+  function asCmt(p, who, admin, member) {
+    Object.assign(p, {ct: "fs_group_comments", ck: "g" + p.id, canCmt: !!member, canDel: x => admin || x.user_id === me.id});
+    fcm[p.ck] = p.coms; return p;
+  }
+
+  // post page: same layout and comments as a newsfeed post
+  async function gOpen(p, g, who, admin, member, after) {
+    if (typeof DT === "function" && DT()) closeLooseOverlays();
+    closePov();
+    await ensureNames([p.user_id, ...p.coms.map(x => x.user_id)]);
+    asCmt(p, who, admin, member);
+    const ov = E("div", "pov"), top = E("div", "pvt"), x = E("button", "gray pvback"), box = E("div", "pvb");
+    ov.style.zIndex = 70; x.type = "button"; x.title = "Close"; x.textContent = "✕"; x.onclick = closePov;
+    top.append(x, E("div", "pvtt", who[p.user_id] || "Someone"), E("div", "pvsp"));
+    const list = E("div", "pvl"), head = E("div", "pvs"), sortB = E("button", "lnk", "Most relevant ⌄"), foot = E("div", "pvf"), emr = E("div", "pvem");
+    sortB.type = "button"; head.append(sortB);
+    const inline = !(typeof DT === "function" && DT());
+    const me0 = pov = {ov, box, p, list, head, order: "rel", inline};
+    CM_EMOJI.forEach(e => { const b = E("button", "", e); b.type = "button"; b.onclick = () => { if (me0.cm) me0.cm.send(e); }; emr.append(b); }); foot.append(emr);
+    sortB.onclick = () => { me0.order = me0.order === "rel" ? "new" : "rel"; sortB.textContent = me0.order === "rel" ? "Most relevant ⌄" : "Newest ⌄"; if (me0.cm) me0.cm.draw(); };
+    const sync = () => { p.coms = fcm[p.ck]; if (pov === me0) me0.paint(); after(); };
+    const reload = async () => {
+      const [n] = await Q(from("fs_group_posts").select("*").eq("id", p.id));
+      if (!n) { if (pov === me0) closePov(); return after(); }
+      Object.assign(p, n); Object.assign(who, await extras([p])); fcm[p.ck] = p.coms; sync();
+    };
+    me0.paint = () => { const keep = box.scrollTop; box.replaceChildren(postCard(p, g, who, admin, member, reload, u => { closePov(); page(g.id, "user", u); }, null, true), ...(inline ? [head, list] : [])); box.scrollTop = keep; };
+    ov.append(top, box); if (inline) ov.append(foot); document.body.append(ov); me0.paint();
+    if (inline) mountCmts(p, {list, scroller: box, footer: foot, placeholder: "Write a comment…", order: () => me0.order, onChange: sync}).then(api => { me0.cm = api; });
+    else openCmts(p, sync);
+  }
+
   function postCard(p, g, who, admin, member, redraw, openName, openPost, full) {
     const uid = p.user_id, nm = who[uid] || "User", c = E("div", "pc");
     const guard = fn => async ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); try { await fn(); } catch (e) { alert(e.message || "Something went wrong"); } };
@@ -12344,7 +12509,15 @@ html.dt .side .tabs::before{box-sizing:border-box}
       if (admin || uid === me.id) it.push(["Delete post", guard(async () => { if (!confirm("Delete this post?")) return; await Q(from("fs_group_posts").delete().eq("id", p.id)); redraw(); }), "red"]);
       popMenu(mb, it);
     };
-    h.append(av0, n, mb); c.append(h);
+    if (p.inFeed) {
+      const gi = av(g.name, g.icon); gi.style.cssText += ";width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;background-color:#4f46e5;background-size:cover;cursor:pointer";
+      av0.style.cssText += ";position:absolute;right:-6px;bottom:-6px;transform:scale(.62);transform-origin:bottom right";
+      const wrap = E("div"); wrap.style.cssText = "position:relative;flex:none;cursor:pointer"; wrap.append(gi, av0); gi.onclick = () => page(g.id);
+      const gn = E("b", null, g.name); gn.style.cursor = "pointer"; gn.onclick = () => page(g.id); l1.replaceChildren(gn);
+      const who0 = E("span", null, nm + " ·"); who0.style.cursor = "pointer"; who0.onclick = () => openName(uid); l2.prepend(who0);
+      h.append(wrap, n, mb);
+    } else h.append(av0, n, mb);
+    c.append(h);
     // text + media
     if (p.body) c.append(typeof mEl === "function" ? mEl("pb", p.body, "profile") : E("div", "pb", p.body));
     const urls = Array.isArray(p.media_urls) && p.media_urls.length > 1 ? p.media_urls : (p.media ? [p.media] : []);
@@ -12353,27 +12526,31 @@ html.dt .side .tabs::before{box-sizing:border-box}
       const gr = E("div", "pcg n" + Math.min(urls.length, 4));
       urls.slice(0, 4).forEach((u, i) => { const cc = E("div", "pcc"), im = E("img"); im.src = u; im.alt = ""; im.loading = "lazy"; cc.append(im); if (i === 3 && urls.length > 4) cc.append(E("div", "pcm", "+" + (urls.length - 4))); cc.onclick = e => { e.stopPropagation(); if (typeof openViewer === "function") openViewer(urls.map(u => ({url: u, postId: p.id})), i, {plain: true}); }; gr.append(cc); });
       c.append(gr);
-    } else if (urls.length) { const m = E("img"); m.src = urls[0]; m.alt = ""; m.loading = "lazy"; m.style.cursor = "zoom-in"; m.onclick = e => { e.stopPropagation(); if (typeof openViewer === "function") openViewer([{url: urls[0], postId: p.id}], 0, {plain: true}); }; c.append(m); }
-    // comments (inline list, toggled by the Comment button / comment count)
-    const list = div("fscm"); list.hidden = !full;
-    p.coms.forEach(x => list.append(div("cl", E("b", null, who[x.user_id] || "User"), E("span", null, " " + x.body), (admin || x.user_id === me.id) && B("×", async () => { await Q(from("fs_group_comments").delete().eq("id", x.id)); redraw(); }))));
-    if (member) { const t = field("Write a comment...", "", 1000); list.append(div("fscr", t, B("Send", async () => { if (!t.value.trim()) return; await Q(from("fs_group_comments").insert({post_id: p.id, body: t.value.trim()})); redraw(); }, "p"))); }
+    } else if (urls.length) { const m = E("img", "pcimg"); m.src = urls[0]; m.alt = ""; m.loading = "lazy"; m.style.cursor = "pointer"; m.onclick = e => { e.stopPropagation(); if (!full && openPost) return open(); if (typeof openViewer === "function") openViewer([{url: urls[0], postId: p.id}], 0, {plain: true}); }; c.append(m); }
+    // comments: same sheet / post page as the newsfeed
+    const refresh = () => { p.coms = fcm[p.ck]; if (c.isConnected) c.replaceWith(postCard(p, g, who, admin, member, redraw, openName, openPost, full)); };
+    const comment = guard(async () => {
+      if (full && !(typeof DT === "function" && DT())) { const i = document.querySelector(".pov .pvf input"); if (i) i.focus(); return; }
+      await ensureNames(p.coms.map(x => x.user_id)); asCmt(p, who, admin, member);
+      await openCmts(p, full ? () => { p.coms = fcm[p.ck]; povPaint(); } : refresh);
+    });
+    const open = () => gOpen(p, g, who, admin, member, redraw).catch(e => alert(e.message || "Something went wrong"));
     // counts row
     const liked = p.likes.some(l => l.user_id === me.id), nL = p.likes.length, nC = p.coms.length, nR = p.reps.length, reped = p.reps.some(r => r.user_id === me.id);
     if (nL || nC || nR) {
       const cn = E("div", "cn"), a1 = E("span", null, [nL ? "❤️ " + nL : "", nR ? "🔁 " + nR : ""].filter(Boolean).join("  ")), b1 = E("span", null, nC ? nC + (nC === 1 ? " comment" : " comments") : "");
-      b1.style.cursor = "pointer"; b1.onclick = () => { list.hidden = !list.hidden; }; cn.append(a1, b1); c.append(cn);
+      b1.style.cursor = "pointer"; b1.onclick = comment; cn.append(a1, b1); c.append(cn);
     }
     // action row: Like / Comment / Share
     const ac = E("div", "ac");
     const act = (icon, label, fn, on) => { const b = E("button", on ? (label === "Reposted" ? "rpon" : "on") : ""); b.type = "button"; b.innerHTML = icon + "<span>" + label + "</span>"; b.onclick = guard(fn); return b; };
     ac.append(
       act(liked ? FI.heartOn : FI.heart, "Like", async () => { if (!member) return alert("Join the group first."); await Q(liked ? from("fs_group_likes").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_likes").insert({post_id: p.id})); redraw(); }, liked),
-      act(FI.cmt, "Comment", async () => { list.hidden = !list.hidden; }),
+      act(FI.cmt, "Comment", comment),
       act(typeof RPI !== "undefined" ? RPI : "🔁", reped ? "Reposted" : "Repost", async () => { if (!member) return alert("Join the group first."); await Q(reped ? from("fs_group_reposts").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_reposts").insert({post_id: p.id})); redraw(); }, reped),
       act(typeof bmIcon === "function" ? bmIcon(p.saved) : "🔖", p.saved ? "Saved" : "Save", async () => { await Q(p.saved ? from("fs_group_saves").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_saves").insert({post_id: p.id})); redraw(); }, p.saved));
-    if (openPost && !full) { c.classList.add("op"); c.onclick = ev => { if (ev.target.closest("button,a,input,textarea,video,img,.cn,.ac,.hx,.fa,.pn b,.fscm,.pcg")) return; openPost(p.id); }; }
-    c.append(ac, list);
+    if (openPost && !full) { c.classList.add("op"); c.onclick = ev => { if (ev.target.closest("button,a,input,textarea,video,img,.mnt,.cn,.ac,.hx,.fa,.pn b,.pcg")) return; if (window.getSelection && String(window.getSelection())) return; open(); }; }
+    c.append(ac);
     return c;
   }
 
@@ -12467,26 +12644,12 @@ html.dt .side .tabs::before{box-sizing:border-box}
       else if (view === "posts") {
         if (my) {
           let ms = [];
-          const cmp = E("div", "cmp"), ph = E("div", "cph", "Write something…"), gi = E("button", "pi2"), fi = file("image/*,video/*"); fi.multiple = true;
-          const drf = E("div", "drf"), t = field("Write something…", "", 2000, 4), pv = E("div", "pv"), dr = E("div", "dr"), pi2 = E("button", "pi2");
-          fi.style.display = "none"; drf.style.display = "none"; gi.type = pi2.type = "button"; gi.setAttribute("aria-label", "Add photo or video"); pi2.setAttribute("aria-label", "Add photo or video");
-          gi.innerHTML = pi2.innerHTML = (typeof FI !== "undefined" && FI.photo) || "🖼";
+          const cmp = E("div", "cmp"), ph = E("div", "cph", "Write something…"), gi = E("button", "pi2");
+          gi.type = "button"; gi.setAttribute("aria-label", "Add photo or clip"); gi.innerHTML = (typeof FI !== "undefined" && FI.photo) || "🖼";
           const me0 = who[me.id] || (typeof names !== "undefined" && names[me.id]) || "?";
           cmp.append(typeof avatar === "function" ? avatar(me.id, me0[0].toUpperCase(), "fa") : av(me0), ph, gi);
-          const paint = () => { pv.replaceChildren(); pv.className = "pv" + (ms.length > 1 ? " g" : ""); ms.forEach((m, i) => { const w1 = E("div", "t"); const x = E(m.type.startsWith("video") ? "video" : "img"); x.src = URL.createObjectURL(m); if (x.tagName === "VIDEO") { x.controls = true; x.playsInline = true; } const rm = E("button", "rm", "✕"); rm.type = "button"; rm.onclick = () => { ms.splice(i, 1); fi.value = ""; paint(); }; w1.style.position = "relative"; w1.append(x, rm); pv.append(w1); }); };
-          const open = () => { cmp.style.display = "none"; drf.style.display = ""; t.focus(); };
-          const shut = () => { drf.style.display = "none"; cmp.style.display = ""; t.value = ""; ms = []; fi.value = ""; paint(); };
-          ph.onclick = open; gi.onclick = () => fi.click(); pi2.onclick = () => fi.click();
-          fi.onchange = () => { const fl = [...fi.files]; fi.value = ""; if (!fl.length) return; const vid = fl.find(f => f.type.startsWith("video"));
-            if (vid) ms = [vid]; else { ms = ms.filter(f => !f.type.startsWith("video")).concat(fl.filter(f => f.type.startsWith("image"))).slice(0, 10); } open(); paint(); };
-          add(dr, pi2, E("span", "sp"), B("Cancel", shut), B("Post", async () => { if (!t.value.trim() && !ms.length) return;
-            const urls = []; for (const f of ms) urls.push(await upload(f));
-            const row0 = {group_id: id, body: t.value.trim(), media: urls[0] || null, media_type: ms.length ? (ms[0].type.startsWith("video") ? "video" : "image") : null};
-            if (urls.length > 1) row0.media_urls = urls;
-            const r = await from("fs_group_posts").insert(row0);
-            if (r.error) { if (urls.length > 1 && /media_urls/.test(r.error.message || "")) { delete row0.media_urls; await Q(from("fs_group_posts").insert(row0)); alert("Only the first photo was saved. Run group_posts_parity.sql to enable multiple photos."); } else throw r.error; }
-            redraw(); }, "p"));
-          add(drf, t, pv, dr); add(w, cmp, drf, fi);
+          ph.onclick = () => gCompose(g, me0, redraw); gi.onclick = () => gCompose(g, me0, redraw, "image/*,video/*");
+          w.append(cmp);
         }
         const find = field("Search in group", "", 60), sel = E("select"), out = E("div");
         [["rel", "Most relevant"], ["recent", "Recent activity"], ["new", "New posts"], ["top", "Top posts"]].forEach(([k, l]) => sel.add(new Option(l, k, false, k === sort)));
@@ -12524,7 +12687,7 @@ html.dt .side .tabs::before{box-sizing:border-box}
         const show = () => { const f = ids.filter(x => (n[x] || "").toLowerCase().includes(find.value.toLowerCase())); out.replaceChildren(...f.map(x => { const done = sent.some(s => s.to_user === x); const b = B(done ? "Invited" : "Invite", async () => { await Q(from("fs_group_invites").insert({group_id: id, to_user: x})); sent.push({to_user: x}); show(); }, done ? "" : "p"); b.disabled = done; return row(n[x] || "User", "Friend", null, null, b); })); if (!f.length) out.append(none("No friends to invite.")); };
         find.oninput = show; add(w, B("↗ Share group", () => share(g.name, link(g))), find, out); show();
       }
-      if (focus) { const p = posts.find(x => x.id === focus); if (p) w.querySelector(".h").after(postCard(p, g, who, admin, !!my, redraw, person, null, true)); }
+      if (focus) { const p = posts.find(x => String(x.id) === String(focus)); if (p) w.querySelector(".h").after(postCard(p, g, who, admin, !!my, redraw, person, null, true)); }
     });
   }
 
@@ -12539,6 +12702,182 @@ html.dt .side .tabs::before{box-sizing:border-box}
   }, 30000);
   const qs = new URLSearchParams(location.search), gid = qs.get("group");
   if (gid) { let n = 0; const t = setInterval(() => { if (typeof me !== "undefined" && me) { clearInterval(t); page(gid, "posts", null, qs.get("post")); } else if (++n > 120) clearInterval(t); }, 500); }
+})();
+</script>
+<script>
+// tap any name or avatar (posts, comments, clips, groups, chat messages, lists) to open that profile
+document.addEventListener("click", e => {
+  if (typeof me === "undefined" || !me || e.target.closest("button,input,textarea,select,label,a,.mnt,.fl,.cmp,.cmpov")) return;
+  if (!e.target.closest(".pc,.rl,.fci2,.cm-panel,.pov,#fsg,#app .nm,#app .col")) return;
+  let uid = null;
+  const av = e.target.closest(".av[data-uid]");
+  if (av && names[av.dataset.uid]) uid = av.dataset.uid;
+  else {
+    const n = e.target.closest("b,.t1,.t2,.nm,.pn span");
+    if (!n) return;
+    const txt = (n.firstChild && n.firstChild.nodeType === 3 ? n.firstChild.textContent : n.textContent).replace(/\s*(\(you\))?\s*·?\s*$/, "").trim();
+    uid = txt && Object.keys(names).find(k => names[k] === txt);
+  }
+  if (!uid) return;
+  e.preventDefault(); e.stopPropagation();
+  if (document.getElementById("sheet")) closeSheet();
+  closePov();
+  if (!(typeof DT === "function" && DT()) && document.querySelector("#app.open")) document.querySelector("#back").click();
+  openProfile(uid);
+}, true);
+</script>
+<script>
+// emoji used as UI icons are drawn as SVG (text people type, reactions and stickers stay as they are)
+(() => {
+  const P = {
+    "←": "M19 12H5M11 18l-6-6 6-6", "→": "M5 12h14M13 6l6 6-6 6", "↑": "M12 19V5M6 11l6-6 6 6", "✕": "M6 6l12 12M18 6L6 18", "×": "M6 6l12 12M18 6L6 18", "＋": "M12 5v14M5 12h14", "➕": "M12 5v14M5 12h14",
+    "✓": "M5 13l4 4L19 7", "✔": "M5 13l4 4L19 7", "▶": "M7 4l13 8-13 8z", "■": "M6 6h12v12H6z", "❚": "M9 5v14M15 5v14", "⋯": "M5 12h.01M12 12h.01M19 12h.01", "↩": "M9 7L4 12l5 5M4 12h10a6 6 0 016 6", "↗": "M7 17L17 7M8 7h9v9",
+    "👥": "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 7M18 15c3 .6 4 3 4 6", "👤": "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6",
+    "🔒": "M6 11h12v10H6zM8 11V7a4 4 0 018 0v4", "🌐": "M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18",
+    "📍": "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z", "📌": "M9 3h6l-1 6 4 4H6l4-4zM12 13v8",
+    "★": "M12 3l2.8 5.8 6.2.8-4.500 4.3 1.1 6.1L12 17l-5.600 3 1.100-6.100L3 9.6l6.200-.8z", "☆": "M12 3l2.8 5.8 6.2.8-4.500 4.3 1.1 6.1L12 17l-5.600 3 1.100-6.100L3 9.6l6.200-.8z",
+    "🔁": "M17 3l4 4-4 4M3 11V9a2 2 0 012-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 01-2 2H3", "❤": "M12 20S3 14.500 3 8.500A4.500 4.500 0 0112 6a4.500 4.500 0 019 2.500C21 14.500 12 20 12 20z",
+    "🔖": "M6 3h12v18l-6-4-6 4z", "🎬": "M4 9h16v11H4zM4 9l1-4 15-2 .5 3.500", "📷": "M4 8h4l2-3h4l2 3h4v12H4zM12 17a3.500 3.500 0 100-7 3.500 3.500 0 000 7z",
+    "🖼": "M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4", "🏷": "M3 3h8l10 10-8 8L3 11zM7.500 7.500h.01", "😊": "M12 21a9 9 0 100-18 9 9 0 000 18zM8 14c2 3 6 3 8 0M9 9h.01M15 9h.01",
+    "🔇": "M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6", "🔊": "M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 010 6M19.500 6a8 8 0 010 12", "👁": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z",
+    "🕘": "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2", "📘": "M5 4h14v16H7a2 2 0 01-2-2zM5 18a2 2 0 012-2h12", "✎": "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3", "✏": "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+    "🗑": "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "🔗": "M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1", "🚫": "M12 21a9 9 0 100-18 9 9 0 000 18zM6 6l12 12",
+    "🔕": "M6 16V11a6 6 0 0112 0v5l2 2H4zM3 3l18 18", "🛡": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", "🎂": "M4 21h16M5 21v-8h14v8M5 16c3 2 4-2 7 0s4 2 7 0M12 13V8M12 5h.01",
+    "🔍": "M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5", "📞": "M5 3h4l2 5-3 2a12 12 0 006 6l2-3 5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z", "✉": "M3 5h18v14H3zM3 6l9 7 9-7",
+    "💬": "M4 5h16v11H9l-5 4z", "🏠": "M3 11l9-8 9 8v10h-6v-6H9v6H3z", "📝": "M5 3h14v18H5zM8 8h8M8 12h8M8 16h5", "📅": "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4", "🚪": "M14 4H5v16h9M10 12h11M17 8l4 4-4 4", "🔄": "M20 11a8 8 0 00-14-5L4 8M4 4v4h4M4 13a8 8 0 0014 5l2-2M20 20v-4h-4"
+  };
+  const RE = new RegExp("(" + Object.keys(P).join("|") + ")\\uFE0F?", "u");
+  const CHROME = "button,small,h3,.sec,.rpt,.cn,.l1 .mut,.ovh,.ttl";
+  const SKIP = "textarea,.pvem,.cmpp,.mnt,.pb,.cl,.emo,[contenteditable]";
+  const icon = k => {
+    const w = document.createElement("span"); w.className = "uic";
+    const solid = k === "▶" || k === "■" || k === "★" || k === "❤";
+    w.innerHTML = '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="' + (solid ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="' + (k === "⋯" ? 3 : 2) + '" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-.2em" aria-label="' + k + '"><path d="' + P[k] + '"/></svg>';
+    return w;
+  };
+  const fix = t => {
+    const el0 = t.parentElement;
+    if (!el0 || !el0.closest(CHROME) || el0.closest(SKIP)) return;
+    let m = RE.exec(t.data);
+    if (!m || (m[1] === "❤" && t.data.trim().length <= 2)) return;
+    const rest = t.splitText(m.index); rest.data = rest.data.slice(m[0].length);
+    el0.insertBefore(icon(m[1]), rest); fix(rest);
+  };
+  const scan = n => {
+    if (n.nodeType === 3) return fix(n);
+    if (n.nodeType !== 1 || n.closest("svg,script,style")) return;
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT), list = [];
+    while (w.nextNode()) list.push(w.currentNode);
+    list.forEach(fix);
+  };
+  new MutationObserver(rs => rs.forEach(r => r.type === "characterData" ? fix(r.target) : r.addedNodes.forEach(scan))).observe(document.body, {childList: true, subtree: true, characterData: true});
+  scan(document.body);
+})();
+</script>
+<script>
+// opening any other tab or menu item closes Groups so it never covers that page
+document.addEventListener("click", e => {
+  const hit = e.target.closest(".side button, .side a, .side .tab, #tabs > *, #mnu button, #mnu a, #cv-groq-floating-launch");
+  if (!hit || hit.closest(".fsgtab,.fsgm")) return;
+  if (typeof DT === "function" && DT()) {
+    // desktop: these open beside the middle column, so Groups stays in the middle
+    if (hit.closest("#dtme") || /^(Messages|People|Notifications)/.test((hit.textContent || "").trim())) return;
+  }
+  const g = document.getElementById("fsg");
+  if (g) g.remove();
+  if (typeof closePov === "function") closePov();
+}, true);
+</script>
+<style>
+/* phone: keep the bottom tabs visible and tappable while Groups is open */
+html:not(.dt) body:has(#fsg) #tabs{z-index:66}
+html:not(.dt) #fsg{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+</style>
+<script>
+// profile, settings and saved pages show over Groups; Groups comes back when they are closed
+(() => {
+  const shown = id => { const n = document.getElementById(id); if (!n) return false; const c = getComputedStyle(n); return n.getClientRects().length > 0 && c.visibility !== "hidden" && c.opacity !== "0"; };
+  const sync = () => { const g = document.getElementById("fsg"); if (!g) return; const want = shown("pfv") || shown("st") ? "none" : ""; if (g.style.display !== want) g.style.display = want; };
+  const mo = new MutationObserver(sync);
+  ["pfv", "st"].forEach(id => { const n = document.getElementById(id); if (n) mo.observe(n, {attributes: true, childList: true}); });
+  new MutationObserver(sync).observe(document.body, {childList: true});
+  document.addEventListener("click", () => setTimeout(sync, 350));
+  // tapping Groups again brings it to the front
+  document.addEventListener("click", e => { if (!e.target.closest(".fsgtab,.fsgm")) return; ["pfv", "st"].forEach(id => { const n = document.getElementById(id); if (n) n.classList.add("hide"); }); }, true);
+})();
+</script>
+<style>
+/* phone: while Groups is showing, no bottom tab should look selected */
+html:not(.dt) body:has(#fsg:not([style*="none"])) .side .tabs::before{opacity:0}
+html:not(.dt) body:has(#fsg:not([style*="none"])) .side #tabs .tab.on{color:var(--mut)!important;font-weight:400!important}
+html:not(.dt) body:has(#fsg:not([style*="none"])) .side #tabs .tab.on span svg{animation:none;transform:none;filter:none}
+html:not(.dt) body:has(#fsg:not([style*="none"])) .side #tabs .tab.on .fl{display:none!important}
+html:not(.dt) body:has(#fsg:not([style*="none"])) .side #tabs .tab.on .ln{display:inline!important}
+</style>
+<!-- Bagong image viewer + comments sa phone -->
+<style id="mvth">
+#mv,#mv .st{background:#000}
+#mv .mt{position:absolute;top:0;left:0;right:0;z-index:3;background:none;border:0;padding:calc(12px + env(safe-area-inset-top,0px)) 14px 12px;display:flex;justify-content:space-between;pointer-events:none}
+#mv .mt>*{pointer-events:auto}#mv .mt .sp{flex:1;pointer-events:none;visibility:hidden}
+#mv .mt button{width:42px;height:42px;border-radius:50%;background:#2a2a2ad9;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+#mv .mt button[title="Download"]:has(~button[title="More"]){display:none}
+#mv .st img{max-width:100%;max-height:100%;object-fit:contain}
+#mv .mvact{display:flex;justify-content:center;gap:28px;padding:14px 10px calc(16px + env(safe-area-inset-bottom,0px));background:#000}
+#mv .mvact button{display:flex;align-items:center;gap:6px;background:none;border:0;padding:4px;color:#fff;font:inherit;font-size:14px;cursor:pointer}
+#mv .mvact button.on{color:#ff2d55}#mv .mvact button.rp.on{color:#22c55e}#mv .mvact svg{width:22px;height:22px}
+html:not(.dt) .pov .pvl{padding:0 0 18px}
+html:not(.dt) .pov .pvs{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 16px}
+html:not(.dt) .pov .fci2{position:relative;gap:10px;padding:12px 16px 8px;border-bottom:1px solid var(--line);align-items:flex-start}
+html:not(.dt) .pov .fci2 .mid{flex:1;min-width:0}
+html:not(.dt) .pov .fci2 .mid>.t2:first-child{font-size:14px;font-weight:700;color:var(--tx)}
+html:not(.dt) .pov .fci2 .mid>.t2:first-child .ago{font-weight:400;color:var(--mut);margin-left:6px}
+html:not(.dt) .pov .fci2 .mid>.t2:first-child .au{margin-left:6px;font-size:11px;padding:2px 7px;border-radius:6px;background:color-mix(in srgb,var(--accent,#7c3aed) 22%,transparent);color:var(--accent,#7c3aed)}
+html:not(.dt) .pov .fci2 .mid>.t2:last-child{display:flex;align-items:center;gap:18px;margin-top:8px;color:var(--mut)}
+html:not(.dt) .pov .fci2 .chb{flex-direction:row;gap:5px;font-size:13px;padding:0;order:-1}
+html:not(.dt) .pov .fci2.re{padding-left:52px;border-top:0}
+html:not(.dt) .pov .fci2.re::before{content:"";position:absolute;left:32px;top:-6px;width:12px;height:30px;border-left:2px solid var(--line);border-bottom:2px solid var(--line);border-bottom-left-radius:12px}
+html:not(.dt) .pov .pvf .sbar{margin:6px 12px calc(8px + env(safe-area-inset-bottom,0px));padding:4px 6px;border-radius:999px;background:var(--oth)}
+html:not(.dt) .pov .pvf .sbar input{background:transparent;border:0}
+</style>
+<script>
+(() => {
+  const postOf = id => (typeof pov !== "undefined" && pov && pov.p && pov.p.id === id) ? pov.p : fposts.find(x => x.id === id);
+  // 1) zoom mula sa pinindot na picture
+  let from = null, postId = null;
+  document.addEventListener("click", e => { const im = e.target.closest?.("img"); if (im && !im.closest("#mv")) from = im.getBoundingClientRect(); }, true);
+  const orig = window.openViewer;
+  window.openViewer = (items, start, opts) => { postId = items && items[start || 0] && items[start || 0].postId || opts?.postId || null; orig(items, start, opts); decorate(items, start || 0); };
+  function decorate(items, start) {
+    const ov = document.getElementById("mv"); if (!ov) return;
+    const st = ov.querySelector(".st");
+    const dl = ov.querySelector('.mt button[title="Download"]'), menu = ov.querySelector(".mm");
+    if (dl && menu) new MutationObserver(() => { if (menu.querySelector(".dlx") || !menu.firstChild) return; const b = document.createElement("button"); b.type = "button"; b.className = "dlx"; b.textContent = "Download"; b.onclick = e => { e.stopPropagation(); menu.classList.add("hide"); dl.click(); }; menu.prepend(b); }).observe(menu, {childList: true});
+    if (from) { const r = from; from = null; new MutationObserver((_, o) => { const im = st.querySelector("img"); if (!im) return; o.disconnect();
+      const run = () => { const t = im.getBoundingClientRect(); if (!t.width) return; im.style.animation = "none"; im.animate([{transform: `translate(${r.x + r.width / 2 - t.x - t.width / 2}px,${r.y + r.height / 2 - t.y - t.height / 2}px) scale(${r.width / t.width})`}, {transform: "none"}], {duration: 240, easing: "cubic-bezier(.2,.8,.2,1)"}); };
+      im.complete ? run() : im.addEventListener("load", run, {once: true}); }).observe(st, {childList: true}); }
+    // 2) like / comment / repost / share sa ilalim
+    const p = postId && postOf(postId), old = ov.querySelector(".mb.c");
+    if (!p || p.ct || !old) return;
+    const bar = document.createElement("div"); bar.className = "mvact";
+    const btn = (icon, n, fn, c) => { const b = document.createElement("button"); b.type = "button"; b.innerHTML = icon + (n == null ? "" : "<span>" + n + "</span>"); if (c) b.className = c; b.onclick = e => { e.stopPropagation(); fn(b); }; bar.append(b); };
+    const paint = () => { bar.replaceChildren();
+      const L = flikes[p.id] || [], liked = L.includes(me.id), R = repMap(p.id);
+      btn(liked ? FI.heartOn : FI.heart, L.length, async () => { await toggleLike(p); paint(); }, liked ? "on" : "");
+      btn(FI.cmt, (fcm[p.id] || []).length, () => { closeViewer(); if (!(typeof pov !== "undefined" && pov && pov.p.id === p.id)) openPost(p.id); else pov.box.querySelector(".pvs")?.scrollIntoView(); });
+      btn(RPI, R.size, async b => { await toggleRepost(p, b); paint(); }, "rp" + (R.has(me.id) ? " on" : ""));
+      btn(SHI, null, () => shareClip(p)); };
+    paint(); old.replaceWith(bar);
+  }
+  // 3) comments sa phone: oras sa tabi ng pangalan, Author badge, reply line
+  const tidy = () => { if (document.documentElement.classList.contains("dt")) return;
+    document.querySelectorAll(".pov .fci2:not([data-t])").forEach(d => { d.dataset.t = 1;
+      const mid = d.querySelector(".mid"), head = mid.firstElementChild, meta = mid.lastElementChild, hb = d.querySelector(".chb"), time = meta.firstChild;
+      if (d.style.marginLeft) { d.style.marginLeft = ""; d.classList.add("re"); }
+      const author = typeof pov !== "undefined" && pov && head.textContent === names[pov.p.user_id];
+      if (time && time.nodeType === 3) { const a = document.createElement("span"); a.className = "ago"; a.textContent = time.textContent.replace(/\s*·\s*$/, ""); head.append(a); time.remove(); }
+      if (author) { const b = document.createElement("span"); b.className = "au"; b.textContent = "Author"; head.append(b); }
+      if (hb) meta.prepend(hb); }); };
+  new MutationObserver(tidy).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
 </body></html>
