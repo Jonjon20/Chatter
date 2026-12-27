@@ -10258,14 +10258,15 @@ var C=[
   // ---------- HOST ----------
   function Host(live, local, cb) {
     var ch, peers = {}, pubs = {}, seats = [], reqs = [], mixer = null, closed = false, hb = null, cap = CAP[live.mode], micTrack = local.getAudioTracks()[0] || null;
-    if (live.mode === "voice") mixer = new Mixer(local);
+    if (live.mode === "voice" || (live.mode === "camera" && local.getAudioTracks().length)) mixer = new Mixer(local);
+    var MAXSEAT = live.mode === "camera" ? 9 : SEATS;
     var state = {goal: live.goal ? {target: live.goal, count: 0} : null, pin: null, mods: [], muted: []}, banned = {}, goalT = null;
     var send = function (ev, p) { try { ch.send({type: "broadcast", event: ev, payload: p}); } catch (e) {} };
     var count = function () { var n = 0; Object.keys(peers).forEach(function (k) { var s = peers[k].pc.connectionState; if (s === "connected" || s === "connecting" || s === "new") n++; }); cb.count && cb.count(n); };
     var seatList = function () { return seats.map(function (s) { return {vid: s.vid, uid: s.uid, name: s.name}; }); };
     var hostPos = 0, wants = {};
-    var freePos = function (p, vid) { return p === (p | 0) && p >= 0 && p <= SEATS && p !== hostPos && !seats.some(function (s) { return s.pos === p && s.vid !== vid; }); };
-    var takePos = function (p) { if (freePos(p)) return p; for (var i = 0; i <= SEATS; i++) if (freePos(i)) return i; return 0; };
+    var freePos = function (p, vid) { return p === (p | 0) && p >= 0 && p <= MAXSEAT && p !== hostPos && !seats.some(function (s) { return s.pos === p && s.vid !== vid; }); };
+    var takePos = function (p) { if (freePos(p)) return p; for (var i = 0; i <= MAXSEAT; i++) if (freePos(i)) return i; return 0; };
     var pushSeats = function () { var l = seats.map(function (s) { return {vid: s.vid, uid: s.uid, name: s.name, pos: s.pos}; }); l.hp = hostPos; send("seats", {list: l, hp: hostPos}); cb.seats && cb.seats(l); };
     var pushReqs = function () { cb.reqs && cb.reqs(reqs.slice()); };
     var flushQ = function (rec) { rec.rd = true; rec.q.splice(0).forEach(function (c) { rec.pc.addIceCandidate(c).catch(function () {}); }); };
@@ -10284,7 +10285,7 @@ var C=[
       if (cur) { try { cur.pc.close(); } catch (e) {} }
       var pc = new RTCPeerConnection(iceCfg()), rec = {pc: pc, q: [], rd: false, uid: p.uid, name: p.name};
       peers[p.vid] = rec;
-      if (mixer) pc.addTrack(mixer.all.stream.getAudioTracks()[0], mixer.all.stream);
+      if (mixer) { var host0 = live.mode === "camera" ? local : mixer.all.stream; pc.addTrack(mixer.all.stream.getAudioTracks()[0], host0); if (live.mode === "camera") local.getVideoTracks().forEach(function (t) { pc.addTrack(t, local); }); }
       else local.getTracks().forEach(function (t) { pc.addTrack(t, local); });
       pc.onicecandidate = function (e) { if (e.candidate) send("ice", {to: p.vid, c: cj(e.candidate)}); };
       pc.onconnectionstatechange = function () {
@@ -10313,7 +10314,7 @@ var C=[
     ch.on("broadcast", {event: "join"}, function (m) {
         var p = m.payload || {}; if (!p.vid) return;
         if (p.uid && banned[p.uid]) return send("kicked", {to: p.vid});
-        addPeer(p); if (live.mode === "voice") pushSeats(); send("state", {to: p.vid, goal: state.goal, pin: state.pin, mods: state.mods, muted: state.muted});   // para sa mga bagong pasok: goal, pin, moderators, muted
+        addPeer(p); if (mixer) pushSeats(); send("state", {to: p.vid, goal: state.goal, pin: state.pin, mods: state.mods, muted: state.muted});   // para sa mga bagong pasok: goal, pin, moderators, muted
       })
       .on("broadcast", {event: "answer"}, function (m) { var p = m.payload || {}, rec = peers[p.from]; if (rec) rec.pc.setRemoteDescription(p.sdp).then(function () { flushQ(rec); limitBitrate(rec); }).catch(function () {}); })
       .on("broadcast", {event: "ice"}, function (m) { var p = m.payload || {}, rec = peers[p.from]; if (!rec || !p.c) return; if (rec.rd) rec.pc.addIceCandidate(p.c).catch(function () {}); else rec.q.push(p.c); })
@@ -10325,7 +10326,7 @@ var C=[
       .on("broadcast", {event: "seat-move"}, function (m) { var w = m.payload || {}, g = seats.filter(function (s) { return s.vid === w.vid; })[0]; if (g && freePos(w.pos, w.vid)) { g.pos = w.pos; pushSeats(); } })
       .on("broadcast", {event: "seat-req"}, function (m) {
         var p = m.payload || {}; if (!mixer || !peers[p.vid]) return;
-        if (seats.length >= SEATS) return send("seat-no", {to: p.vid, why: "full"});
+        if (seats.length >= MAXSEAT) return send("seat-no", {to: p.vid, why: "full"});
         if (!reqs.some(function (r) { return r.vid === p.vid; }) && !seats.some(function (s) { return s.vid === p.vid; })) { reqs.push({vid: p.vid, uid: p.uid, name: p.name}); pushReqs(); }
       })
       .on("broadcast", {event: "pub-offer"}, function (m) {
@@ -10461,7 +10462,7 @@ var C=[
       grid.textContent = "";
       var slots = []; slots[seats.hp || 0] = {kind: "host", name: host.name, uid: host.uid};
       seats.forEach(function (s, n) { var p = s.pos; if (p == null || slots[p]) { p = 0; while (slots[p]) p++; } slots[p] = {kind: "guest", name: s.name, uid: s.uid, vid: s.vid}; });
-      for (var i = 0; i < SEATS + 1; i++) {
+      for (var i = 0, total = grid.closest(".multi") ? 10 : SEATS + 1; i < total; i++) {
         var s = slots[i], b = h("button", "seat" + (s ? " full" : "") + (s && s.vid && s.vid === meVid ? " me" : "")), c = h("div", "c"), n = h("div", "sn", s ? (s.name || "User") : "");
         b.type = "button"; b.dataset.pos = i; if (s && s.kind === "host") b.classList.add("host");
         if (s) { if (s.uid) c.appendChild(avatarEl(s.uid, s.name)); else c.textContent = (s.name || "?").slice(0, 1).toUpperCase(); } else { c.textContent = "+"; b.setAttribute("aria-label", "Move here"); }
@@ -10473,7 +10474,7 @@ var C=[
   function addChat(list, who, text, meta) {
     var d = h("div"), b = h("b", "", who + ":"); d.append(b, document.createTextNode(" " + text));
     if (meta) { d.dataset.i = meta.i || ""; d.dataset.u = meta.u || ""; } d.dataset.n = who; d.dataset.t = text; list.appendChild(d);
-    if (list.closest(".voice")) d.prepend(avatarEl(meta && meta.u, who));
+    if (list.closest(".voice,.multi")) d.prepend(avatarEl(meta && meta.u, who));
     while (list.children.length > MAXCM) list.removeChild(list.firstChild);
   }
   function floatHeart(layer) { var i = h("i"); i.innerHTML = ic("heart", 26); i.style.left = Math.round(Math.random() * 28) + "px"; i.firstChild.setAttribute("fill", "currentColor"); layer.appendChild(i); setTimeout(function () { i.remove(); }, 1900); }
@@ -10543,6 +10544,10 @@ var C=[
     inp.placeholder = "Type…"; inp.maxLength = 120; hb.type = sb2.type = "button"; hb.innerHTML = ic("heart"); hb.setAttribute("aria-label", "Like"); sb2.innerHTML = ic("send"); sb2.setAttribute("aria-label", "Send");
     bt.append(inp, hb, sb2);
     var seatBtn = null;
+    if (live.mode === "camera") {
+      root.classList.add("multi"); setSeats = seatGrid(stage); setSeats({name: live.host_name, uid: live.host_id}, [], null); multiVideo(root, stage, video);
+      seatBtn = h("button", "ib"); seatBtn.type = "button"; seatBtn.innerHTML = ic("mic"); seatBtn.setAttribute("aria-label", "Join mic"); bt.insertBefore(seatBtn, hb);
+    }
     if (live.mode === "voice") {
       root.classList.add("voice"); setSeats = seatGrid(stage); grid = true; setSeats({name: live.host_name, uid: live.host_id}, [], null);
       seatBtn = h("button", "ib"); seatBtn.type = "button"; seatBtn.innerHTML = ic("mic"); seatBtn.setAttribute("aria-label", "Join mic"); bt.insertBefore(seatBtn, hb); video.style.display = "none";
@@ -10585,7 +10590,7 @@ var C=[
     });
     sb2.onclick = sendCm; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); sendCm(); } };
     hb.onclick = function () { var now = Date.now(); if (now - lastHeart < 250) return; lastHeart = now; floatHeart(hearts); v.heart(); };
-    if (live.mode === "voice") root.moveTo = function (p) { if (seated) return v.move(p); root.wantPos = p; seatBtn.click(); };
+    if (live.mode !== "game") root.moveTo = function (p) { if (seated) return v.move(p); root.wantPos = p; seatBtn.click(); };
     if (seatBtn) seatBtn.onclick = function () { if (seated) { v.leaveSeat(); return; } if (requested) return say("Waiting for the host…"); requested = true; v.reqSeat(root.wantPos); say("Request sent. The host will let you in."); };
     cx.onclick = closeWatch;
     // Lumipat ng live: i-swipe pataas (susunod) o pababa (nauna); gulong ng mouse at arrow keys sa desktop
@@ -10631,6 +10636,17 @@ var C=[
     disc.grid.querySelectorAll(".empty").forEach(function (e) { e.style.whiteSpace = "pre-line"; });
     disc.strip.scrollLeft = sl; disc.grid.scrollTop = stp;
     setBadge(lives.length > 0);
+  }
+  // camera live: ang video ng host ay nakapuwesto sa likod ng tile niya
+  function multiVideo(root, stage, video) {
+    var g = stage.querySelector(".seatgrid"); if (!g || !video) return;
+    function fit() {
+      var t = g.querySelector(".seat.host"), b = video.offsetParent; if (!t || !b) return;
+      var r = t.getBoundingClientRect(), o = b.getBoundingClientRect(); if (!r.width) return;
+      var st = video.style; st.position = "absolute"; st.left = (r.left - o.left) + "px"; st.top = (r.top - o.top) + "px"; st.width = r.width + "px"; st.height = r.height + "px"; st.objectFit = "cover"; st.borderRadius = "14px";
+    }
+    new MutationObserver(function () { requestAnimationFrame(fit); }).observe(g, {childList: true});
+    var iv = setInterval(function () { if (!root.isConnected) return clearInterval(iv); fit(); }, 500);
   }
   // ---------- dagdag: timer, summary, listahan ng nanonood, flip camera, emoji, share ----------
   function extras(root, live, o) {
@@ -10865,6 +10881,7 @@ var C=[
     inp.placeholder = "Say something…"; inp.maxLength = 120; mu.type = sendb.type = "button"; mu.innerHTML = ic(muted0 ? "micoff" : "mic"); mu.classList.toggle("on", !!muted0); mu.setAttribute("aria-label", "Mute"); sendb.innerHTML = ic("send");
     bt.append(inp, mu, sendb);
     if (live.mode === "voice") { root.classList.add("voice"); setSeats = seatGrid(stage); setSeats({name: myName(), uid: me.id}, [], null, null); }
+    if (live.mode === "camera") { root.classList.add("multi"); setSeats = seatGrid(stage); setSeats({name: myName(), uid: me.id}, [], null, null); multiVideo(root, stage, video); }
     root.col.append(hearts, cm, bt); sub.appendChild(reqEl); document.body.appendChild(root);
     var muted = !!muted0, lastCm = 0;
     var n = nat(); if (n && n.callStarted) { try { n.callStarted(); } catch (e) {} }   // panatilihing bukas ang mikropono kahit na-lock ang phone
@@ -10894,7 +10911,7 @@ var C=[
     });
     sendb.onclick = sendCm; inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); sendCm(); } };
     var xt = extras(root, live, {host: host, media: media});
-    if (live.mode === "voice") root.moveTo = function (p) { host.moveHost(p); };
+    if (live.mode !== "game") root.moveTo = function (p) { host.moveHost(p); };
     function finish() { if (!hostScr) return; hostScr = null; xt.summary(); try { host.end(); } catch (e) {} var nn = nat(); if (nn && nn.callEnded) { try { nn.callEnded(); } catch (e) {} } if (nn && nn.stopScreenCapture && live.mode === "game") { try { nn.stopScreenCapture(); } catch (e) {} } root.remove(); setTimeout(function () { renderDiscSoon(); }, 300); }
     function confirmEnd() { ask("End your LIVE?", "Your viewers will be disconnected.", "End LIVE").then(function (ok) { if (ok) finish(); }); }
     end.onclick = confirmEnd;
@@ -11901,7 +11918,7 @@ html .lvo.voice .bt input::placeholder{color:var(--mut)}
 </style>
 <script>
 document.addEventListener("click",function(e){   // voice chat: pindutin ang bakanteng upuan para lumipat (o humiling ng mic)
-  var t=e.target.closest&&e.target.closest(".lvo.voice .seat:not(.full)");if(!t)return;
+  var t=e.target.closest&&e.target.closest(".lvo.voice .seat:not(.full),.lvo.multi .seat:not(.full)");if(!t)return;
   var r=t.closest(".lvo");if(r.moveTo)r.moveTo(+t.dataset.pos);
 });
 </script>
@@ -11923,5 +11940,34 @@ if(location.protocol==="file:"){try{Object.defineProperty(navigator,"share",{val
 .fsrl{display:block;width:100%;margin:6px 0;padding:14px;border:0;border-radius:18px;text-align:left;font:inherit;font-weight:800;cursor:pointer;background:var(--pgrad,var(--accent));color:#fff}
 .fsrls{display:flex;gap:8px;overflow-x:auto;margin:0 12px 10px;scroll-snap-align:start;scrollbar-width:none}
 .fsrls .fsrl{flex:none;width:auto;max-width:260px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+<style id="multifs">
+/* camera live: host + mga guest na kahon */
+html .lvo.multi .lvc{background:var(--pg,var(--bg))!important;color:var(--tx)!important}
+html .lvo.multi .stage{position:absolute;inset:0;background:transparent;border:0}
+html .lvo.multi .top{background:none}
+html .lvo.multi .host,html .lvo.multi .cnt,html .lvo.multi .ib{background:var(--cd)!important;color:var(--tx)!important;border:1px solid var(--line)}
+html .lvo.multi.multi.multi .ib:not(.on){color:var(--tx)!important}
+html .lvo.multi .ib.on{background:var(--accent)!important;color:#fff!important}
+html .lvo.multi .seatgrid{position:absolute;z-index:1;top:70px;left:6px;right:6px;height:52%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:4px;padding:0}
+html .lvo.multi .seat{position:relative;min-height:0;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--cd);color:var(--tx);justify-content:center;gap:3px;padding:3px;cursor:pointer}
+html .lvo.multi .seat:nth-child(-n+2){grid-column:span 2;grid-row:span 2}
+html .lvo.multi .seat .c{width:44%;max-width:84px;height:auto;aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--cd2);color:var(--mut)}
+html .lvo.multi .seat.full .c{background:var(--pgrad,var(--accent));color:#fff}
+html .lvo.multi .seat .c .av{width:100%!important;height:100%!important}
+html .lvo.multi .seat .sn{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html .lvo.multi .seat:not(.full) .sn::after{content:"Join";color:var(--mut)}
+html .lvo.multi .seat.host{background:transparent!important;justify-content:flex-end;border:2px solid var(--accent)}
+html .lvo.multi .seat.host .c{display:none}
+html .lvo.multi .seat.host .sn,html .lvo.multi .seat.host .role{color:#fff;text-shadow:0 1px 3px #000}
+html .lvo.multi .seat.host .role{position:absolute;top:6px;left:6px;font-size:11px;font-weight:800}
+html .lvo.multi video{z-index:0;background:var(--cd)}
+html .lvo.multi .cm{position:absolute;top:calc(52% + 76px);bottom:66px;max-height:none;right:62px;gap:10px;overflow:hidden}
+html .lvo.multi .cm>div{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;background:none;padding:0;flex:none;color:var(--tx)}
+html .lvo.multi .cm>div:first-child{margin-top:auto}
+html .lvo.multi .cm>div>.av{grid-row:span 2;width:34px;height:34px;border-radius:50%;padding:0;overflow:hidden;background:var(--pgrad,var(--accent));color:#fff;pointer-events:none;display:flex;align-items:center;justify-content:center}
+html .lvo.multi .cm>div>b{grid-column:2;color:var(--mut);font-size:12px;margin:0}
+html .lvo.multi .bt{background:none}
+html .lvo.multi .bt input{background:var(--cd);color:var(--tx);border:1px solid var(--line);min-width:0}
 </style>
 </body></html>
