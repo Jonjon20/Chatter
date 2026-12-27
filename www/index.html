@@ -4126,6 +4126,8 @@ function render() {
   if (pt && pt.dataset.me !== me.id) { pt.replaceChildren(avatar(me.id, (names[me.id] || "?")[0].toUpperCase(), "sm")); pt.dataset.me = me.id; }
   [["chats", nUn], ["notifs", nBadge()]].forEach(([k, n]) => { const b = $("#b-" + k); b.textContent = n; b.classList.toggle("hide", !n); });
 
+  if (!chatsLast && !(tab === "people" && results) && ["chats", "people", "notifs"].includes(tab)) { box.append(netWait(() => { loadChats(); render(); })); return; }
+
   if (tab === "chats") {
     activeRow(box);
     box.append(friendspaceBannerAd("messages"));
@@ -4133,6 +4135,11 @@ function render() {
     const rs = rooms.filter(r => (filter !== "global" || (!r.is_dm && !r.is_group)) && (filter !== "groups" || r.is_group) && (filter !== "unread" || hasUnread(r)) && !isArch(r) && !roomLimited(r) && msgBucket(r) === "chat" && title(r).toLowerCase().includes(query))
       .sort((a, b) => pin(b) - pin(a) || pinTs(b) - pinTs(a) || stamp(b) - stamp(a));
     if (!rs.length) box.append(el("div", "hint", filter === "unread" ? "No unread chats." : "No chats yet. Go to People to add a friend."));
+    if (filter === "all" && S.ai_last) {
+      const d = el("div", "item"), mid = el("div", "mid"), ic = el("span", "cv-groq-icon ai-li");
+      mid.append(el("div", "t1", "FriendSpace AI"), el("div", "t2", S.ai_last.t));
+      d.append(ic, mid); d.onclick = () => openFriendSpaceAI(); box.append(d);
+    }
     rs.forEach(r => {
       const l = latest[r.id], un = hasUnread(r), t = title(r);
       const d = el("div", "item" + (un ? " unread" : "") + (cur === r.id ? " on" : "")), mid = el("div", "mid");
@@ -4416,12 +4423,58 @@ async function loadStories() {
   await Promise.all(fstories.filter(s => !seenU.has(s.user_id) && seenU.add(s.user_id)).map(async s => { if (s.media_path) s.url = await imgUrl(s.media_path); }));
   feedDirty = true; if (feedOn() && fmode === "post") render();
 }
+let fdown = null;   // the "no internet" panel, while the feed can't load
+// grey placeholder shapes while posts are still loading
+function skelEl(mode) {
+  const w = el("div", "skl" + (mode === "clip" ? " clip" : ""));
+  w.setAttribute("role", "status"); w.setAttribute("aria-label", LF("Loading…", "Naglo-load…"));
+  w.innerHTML = mode === "clip" ? '<i class="big"></i>' : '<div class="p"><div class="h"><i class="c"></i><div><i class="a"></i><i class="b"></i></div></div><i class="t"></i><i class="t s"></i><i class="m"></i></div>'.repeat(3);
+  return w;
+}
+// the connection dropped while still loading
+addEventListener("offline", () => { if (!floading) return; fseq++; floading = false; feedFailed(fmode, {message: "Failed to fetch"}); });
+// for every screen: skeleton while loading, the "no internet" panel once there is no connection
+function netPanel(retry) {
+  const box = el("div", "nonet"), go = el("button", "sm", LF("Try again", "Subukan ulit"));
+  box.innerHTML = '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M2 9a15 15 0 0 1 5-3M11 5a15 15 0 0 1 11 4M5 13a10 10 0 0 1 5-2.6M16 12a10 10 0 0 1 3 1M9 17a5 5 0 0 1 6 0M12 20.5h.01"/></svg>';
+  go.type = "button"; go.onclick = retry;
+  box.append(el("b", null, LF("No internet connection", "Walang internet connection")), el("div", "hint", LF("Check your Wi-Fi or mobile data.", "I-check ang Wi-Fi o mobile data mo.")), go);
+  return box;
+}
+function listSkel() {
+  const w = el("div", "skl"); w.setAttribute("role", "status"); w.setAttribute("aria-label", LF("Loading…", "Naglo-load…"));
+  w.innerHTML = '<div class="p"><div class="h"><i class="c"></i><div><i class="a"></i><i class="b"></i></div></div></div>'.repeat(7);
+  return w;
+}
+const netWait = retry => navigator.onLine ? listSkel() : netPanel(retry);
+["online", "offline"].forEach(ev => addEventListener(ev, () => { if (typeof me !== "undefined" && me) render(); }));
+// English unless the person picked Filipino in Settings
+function LF(en, fil) { return S && S.language_region === "fil" ? fil : en; }
+// no internet (or the server can't be reached): keep what is on screen and never show technical details
+function feedFailed(mode, error) {
+  console.warn("Could not load the feed:", error && error.message);
+  const offline = !navigator.onLine || /fetch|network|load failed|timeout/i.test((error && error.message) || "");
+  const title = offline ? LF("No internet connection", "Walang internet connection") : LF("Couldn't load right now", "Hindi ma-load ngayon");
+  if (fposts.length && fposts.every(p => p.kind === mode)) { render(); return toast(title); }
+  fposts = [];
+  const box = el("div", "nonet"), go = el("button", "sm", LF("Try again", "Subukan ulit"));
+  box.innerHTML = '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M2 9a15 15 0 0 1 5-3M11 5a15 15 0 0 1 11 4M5 13a10 10 0 0 1 5-2.6M16 12a10 10 0 0 1 3 1M9 17a5 5 0 0 1 6 0M12 20.5h.01"/></svg>';
+  go.type = "button"; go.onclick = () => loadFeed();
+  box.append(el("b", null, title), el("div", "hint", offline ? LF("Check your Wi-Fi or mobile data.", "I-check ang Wi-Fi o mobile data mo.") : LF("Please try again later.", "Subukan ulit maya-maya.")), go);
+  fdown = box; feedDirty = true; if (feedOn()) render();   // never draw over Messages or another tab
+}
+addEventListener("online", () => { if (typeof me !== "undefined" && me) { if (feedOn()) loadFeed(); loadChats(); } });
+// technical messages caused by having no connection are shown as a simple notice
+const alert0 = window.alert.bind(window);
+window.alert = m => { if (/failed to fetch|networkerror|load failed/i.test(String(m)) || (!navigator.onLine && /\.sql|fetch/i.test(String(m)))) return toast(LF("No internet connection", "Walang internet connection")); alert0(m); };
 async function loadFeed() {
-  const my = ++fseq, mode = fmode; floading = true;
+  const my = ++fseq, mode = fmode; floading = true; fdown = null;
+  if (!navigator.onLine) { floading = false; return feedFailed(mode, {message: "Failed to fetch"}); }
+  if (feedOn() && !fposts.some(p => p.kind === mode)) { fposts = []; feedDirty = true; render(); }
   if (mode === "post") loadStories();
   const {data, error} = await sb.from("posts").select("*").eq("kind", mode).order("created_at", {ascending: false}).limit(40);
   if (my !== fseq) return;
-  if (error) { floading = false; fposts = []; fb().textContent = "Home feed isn't set up yet (" + error.message + "). Run upgrade6.sql in Supabase."; return; }
+  if (error) { floading = false; feedFailed(mode, error); return; }
   const L0 = liveP(data); const ids = L0.map(p => p.id); flikes = {}; fcm = {}; fposts = L0;
   if (ids.length) {
     const [l, c] = await Promise.all([sb.from("post_likes").select("*").in("post_id", ids), sb.from("post_comments").select("*").in("post_id", ids).order("created_at").limit(500)]);
@@ -4743,7 +4796,7 @@ function feedRender() {
   const mix = vis.map(p => ({t: p.created_at, draw: () => fmode === "clip" ? reel(p) : box.append(postCard(p))}));
   if (window.fsgItems) mix.push(...window.fsgItems(fmode, box));
   mix.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
-  if (!mix.length) box.append(floading ? spinEl() : el("div", "hint", fmode === "clip" ? "No clips yet. Add the first one!" : "No posts yet. Follow people or post something."));
+  if (!mix.length) box.append(floading ? skelEl(fmode) : fdown || el("div", "hint", fmode === "clip" ? "No clips yet. Add the first one!" : "No posts yet. Follow people or post something."));
   if (fmode === "clip") {
     box.style.setProperty("--ftop", top.offsetHeight + "px"); box.style.setProperty("--rh", box.clientHeight + "px");
     mix.forEach((m, i) => { m.draw(); if (i === 3 && mix.length > 4) box.append(friendspaceClipBannerAd()); });
@@ -5092,19 +5145,90 @@ async function doPost() {
 }
 // ----- stories (kind = "story", visible for 24 hours) -----
 function pickStory() {
-  const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,video/*";
-  i.onchange = async () => {
-    const f = i.files[0]; if (!f) return; if (f.size > 45 * 1048576) return alert("File is too big (max 45 MB).");
-    const audience = S.story_audience === "public" ? "public" : "friends";
-    // Facebook-style: your story card shows up right away with the photo and "Sharing…" until the upload is done
-    const pe = {id: ++ppid, thumb: URL.createObjectURL(f), vid: f.type.startsWith("video")}, onFeed = () => feedOn() && fmode === "post";
-    spend.push(pe); if (onFeed()) { feedDirty = true; render(); const r = fb() && fb().querySelector(".str"); if (r) r.scrollLeft = 0; } else toast("Sharing story…");
-    const ok = await postMedia(f, "", "story", audience);
-    if (ok) { try { await loadStories(); } catch (e) {} }
-    spend = spend.filter(x => x !== pe); try { URL.revokeObjectURL(pe.thumb); } catch (e) {}
-    feedDirty = true; if (onFeed()) render();
-    if (ok) toast("Your story was shared.");
+  const {body} = sheet("Add story");
+  const item = (label, fn) => { const x = el("button", "cmrow", label); x.type = "button"; x.onclick = () => { closeSheet(); fn(); }; body.append(x); };
+  item(LF("🖼  Photo or video", "🖼  Photo o video"), pickStoryFiles);
+  item("✏️  Text story", textStory);
+}
+function pickStoryFiles() {
+  const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,video/*"; i.multiple = true;
+  i.onchange = () => {
+    const files = [...i.files].slice(0, 10); if (!files.length) return;
+    if (i.files.length > 10) toast(LF("Up to 10 per post.", "Hanggang 10 lang bawat post."));
+    if (files.some(f => f.size > 45 * 1048576)) return alert("File is too big (max 45 MB).");
+    shareStories(files, true);
   }; i.click();
+}
+async function shareStories(files, canCaption) {
+  const pv = await storyPreview(files, canCaption); if (!pv) return;
+  const onFeed = () => feedOn() && fmode === "post"; let sent = 0;
+  for (let k = 0; k < files.length; k++) {
+    const f = files[k];
+    for (;;) {
+      // Facebook-style: your story card shows up right away with the photo and "Sharing…" until the upload is done
+      const pe = {id: ++ppid, thumb: URL.createObjectURL(f), vid: f.type.startsWith("video")};
+      spend.push(pe); if (onFeed()) { feedDirty = true; render(); }
+      if (files.length > 1) toast("Sharing " + (k + 1) + " of " + files.length + "…"); else if (!onFeed()) toast("Sharing story…");
+      const ok = await postMedia(f, pv.captions[k], "story", pv.audience);
+      if (ok) { try { await loadStories(); } catch (e) {} }
+      spend = spend.filter(x => x !== pe); try { URL.revokeObjectURL(pe.thumb); } catch (e) {}
+      feedDirty = true; if (onFeed()) render();
+      if (ok) { sent++; break; }
+      if (!(await appConfirm(LF("Story wasn't shared", "Hindi na-share ang story"), LF("Try again?", "Subukan ulit?"), "Retry"))) break;
+    }
+  }
+  if (sent) toast(sent > 1 ? sent + " stories were shared." : "Your story was shared.");
+}
+// text-only story: ginagawang picture
+function textStory() {
+  const colors = ["#7c3aed", "#db2777", "#0891b2", "#ea580c", "#111827"]; let c = 0;
+  const ov = el("div"), ta = el("textarea"), bar = el("div");
+  ov.className = "story-make"; ov.style.cssText = "position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;color:#fff;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);background:" + colors[0];
+  ta.placeholder = LF("Type your story…", "I-type ang story mo…"); ta.maxLength = 300;
+  ta.style.cssText = "flex:1;min-height:0;background:transparent;border:0;outline:0;resize:none;color:#fff;font:700 28px/1.35 system-ui,sans-serif;text-align:center;padding:25vh 24px 0";
+  bar.style.cssText = "display:flex;gap:10px;justify-content:flex-end;padding:14px";
+  const btn = (t, fn) => { const b = el("button", "", t); b.type = "button"; b.style.cssText = "border:0;border-radius:999px;padding:12px 20px;font:inherit;font-weight:700;color:#fff;background:#0006"; b.onclick = fn; bar.append(b); };
+  btn("Cancel", () => ov.remove());
+  btn(LF("Color", "Kulay"), () => { c = (c + 1) % colors.length; ov.style.background = colors[c]; });
+  btn("Next", () => {
+    const text = ta.value.trim(); if (!text) return ta.focus();
+    const cv = document.createElement("canvas"), k = cv.getContext("2d"); cv.width = 1080; cv.height = 1920;
+    k.fillStyle = colors[c]; k.fillRect(0, 0, 1080, 1920); k.fillStyle = "#fff"; k.textAlign = "center"; k.textBaseline = "middle"; k.font = "bold 68px system-ui,sans-serif";
+    const lines = [];
+    text.split("\n").forEach(par => { let line = ""; for (const ch of par.split(/(\s+)/)) { for (const part of (k.measureText(ch).width > 920 ? [...ch] : [ch])) { if (line && k.measureText(line + part).width > 920) { lines.push(line.trim()); line = ""; } line += part; } } lines.push(line.trim()); });
+    const lh = Math.min(96, 1700 / lines.length); if (lh < 96) k.font = "bold " + Math.floor(lh * .7) + "px system-ui,sans-serif";
+    lines.forEach((l, n) => k.fillText(l, 540, 960 + (n - (lines.length - 1) / 2) * lh));
+    cv.toBlob(bl => { ov.remove(); shareStories([new File([bl], "story.jpg", {type: "image/jpeg"})], false); }, "image/jpeg", .92);
+  });
+  ov.append(ta, bar); document.body.append(ov); ta.focus();
+}
+// preview ng story: caption, audience, Cancel o Share
+function storyPreview(files, canCaption) {
+  return new Promise(done => {
+    let k = 0, url = null, audience = S.story_audience === "public" ? "public" : "friends";
+    const captions = files.map(() => ""), ov = el("div"), stage = el("div"), cap = el("input"), thumbs = el("div"), bar = el("div");
+    ov.className = "story-make"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Story preview");
+    ov.style.cssText = "position:fixed;inset:0;z-index:200;background:#000;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)";
+    stage.style.cssText = "flex:1;min-height:0;display:flex";
+    cap.placeholder = LF("Add a caption…", "Lagyan ng caption…"); cap.maxLength = 200; cap.style.cssText = "margin:8px 14px 0;border:0;border-radius:999px;padding:12px 16px;font:inherit;color:#fff;background:#222";
+    cap.oninput = () => { captions[k] = cap.value; };
+    thumbs.style.cssText = "display:flex;gap:8px;overflow-x:auto;padding:8px 14px 0";
+    bar.style.cssText = "display:flex;gap:8px;align-items:center;padding:14px";
+    const show = () => {
+      if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(files[k]);
+      const vid = files[k].type.startsWith("video"), m = el(vid ? "video" : "img"); m.src = url; m.style.cssText = "width:100%;height:100%;object-fit:contain";
+      if (vid) { m.controls = true; m.autoplay = true; m.loop = true; m.muted = true; m.playsInline = true; }
+      stage.replaceChildren(m); cap.value = captions[k]; [...thumbs.children].forEach((t, n) => t.style.background = n === k ? "var(--accent, #7c3aed)" : "#333");
+    };
+    if (files.length > 1) files.forEach((f, n) => { const t = el("button", "", String(n + 1)); t.type = "button"; t.style.cssText = "border:0;border-radius:10px;min-width:40px;height:40px;color:#fff;font:inherit"; t.onclick = () => { k = n; show(); }; thumbs.append(t); });
+    const btn = (t, bg, fn) => { const b = el("button", "", t); b.type = "button"; b.style.cssText = "border:0;border-radius:999px;padding:12px 16px;font:inherit;font-weight:700;color:#fff;background:" + bg; b.onclick = () => fn(b); return b; };
+    const end = v => { ov.remove(); if (url) URL.revokeObjectURL(url); done(v); };
+    const label = () => audience === "public" ? "🌐 Public" : "👥 Friends";
+    const who = btn(label(), "#222", b => { audience = audience === "public" ? "friends" : "public"; b.textContent = label(); });
+    const sp = el("div"); sp.style.flex = "1";
+    bar.append(who, sp, btn("Cancel", "#333", () => end(null)), btn(files.length > 1 ? "Share " + files.length : "Share", "var(--accent, #7c3aed)", () => end({audience, captions: captions.map(x => x.trim())})));
+    ov.append(stage, thumbs); if (canCaption) ov.append(cap); ov.append(bar); document.body.append(ov); show();
+  });
 }
 function sharingCard(e) {
   const c = el("div", "cs sharing"), t = el("div", "ct"), av = el("div", "cav"), w = el("div", "spw"), sp = el("div", "spn");
@@ -5203,9 +5327,9 @@ async function openStory(u, custom) {
       item(icDelete, "Delete " + what, "", "", () => {
         dismiss(false);
         confirmBox("Delete " + what + " from your story?", "If you want to remove this " + what + " from your story without losing it, you can cancel and archive it instead.", "DELETE", async () => {
-          if (s.media_path) await media.remove([s.media_path]);
-          const {error} = await sb.from("posts").delete().eq("id", s.id);
-          if (error) { toast("Couldn\u2019t delete: " + error.message); return resumeStory(); }
+          const {data, error} = await sb.from("posts").delete().eq("id", s.id).select("id");
+          if (error || !data || !data.length) { toast("Couldn\u2019t delete: " + (error ? error.message : "not allowed")); return resumeStory(); }
+          if (s.media_path) { try { await media.remove([s.media_path]); } catch (e) { console.warn("Story file not removed", e); } }
           afterRemove();
         });
       }));
@@ -5345,6 +5469,7 @@ async function openStory(u, custom) {
       t = setTimeout(() => go(1), 15000);
     } else { m = el("img"); m.src = s.url; t = setTimeout(() => go(1), 5000); }
     box.append(m, zl, zr);
+    if (s.body) { const c = el("div", "", s.body); c.style.cssText = "position:absolute;left:12px;right:12px;bottom:14px;z-index:2;pointer-events:none;text-align:center;color:#fff;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere;background:#0009;border-radius:12px;padding:8px 12px"; box.append(c); }
     if (ov.__amb) ov.__amb.style.backgroundImage = vid ? "" : 'url("' + s.url + '")';
   }
   function desktopStory() {
@@ -6352,6 +6477,11 @@ function pfPaint() {
 const afterDelete = () => { closePov(); loadFeed(); if (pf.uid) pfLoad(pf.uid); };
 async function openProfile(uid) {
   dtClearCenter("pfv");
+  if (!navigator.onLine) {   // never show an empty profile with zeros
+    const o = $("#pfv"), back = el("button", "gray", "←"); infoProfile = uid;
+    back.type = "button"; back.style.cssText = "margin:12px"; back.onclick = () => o.classList.add("hide");
+    o.classList.remove("hide"); o.replaceChildren(back, netPanel(() => openProfile(uid))); return;
+  }
   await ensureNames([uid]); loadPhotos([uid]);
   infoProfile = uid;
   const o = $("#pfv"); o.classList.remove("hide"); o.replaceChildren();
@@ -6472,7 +6602,7 @@ function drawProfile() {
   const tb = el("div", "ptabs");
   [["posts", "Posts"], ["photos", "Photos"], ["clips", "Clips"], ["reposts", "Reposts"], ["tagged", "Tagged"]].forEach(([k, t]) => { const b = el("button", pf.tab === k ? "on" : "", t); b.type = "button"; b.onclick = () => { pf.tab = k; if (k === "saved" && !pf.saved) loadSaved(); if (k === "reposts" && !pf.reps) loadRepTab(); if (k === "tagged" && !pf.tagged && typeof cvLoadTagged === "function") cvLoadTagged(); pfPaint(); }; tb.append(b); });
   box.append(tb);
-  if (!pf.loaded) return box.append(spinEl());
+  if (!pf.loaded) return box.append(netWait(() => openProfile(infoProfile)));
   if (pf.tab === "photos") {
     const L = pf.posts.filter(x => x.url && x.media_type !== "video");
     if (!L.length) box.append(el("div", "hint", mine ? "You haven't added any photos yet." : "No photos yet."));
@@ -7053,151 +7183,117 @@ async function openFriendSpaceAI() {
   const app = $("#app");
   const main = document.querySelector("#app .main");
   if (!app || !main) return;
-
   const alreadyOpen = main.querySelector(".cv-groq-overlay");
   if (alreadyOpen) { const i = alreadyOpen.querySelector(".cv-groq-input"); if (i) i.focus(); return; }
-
-  const wasOpen = app.classList.contains("open");
   app.classList.add("open");
 
-  const overlay = el("section", "cv-groq-overlay");
+  const API = "https://chatterverse-media.social-dev.workers.dev/api/ai/chat";
+  const overlay = el("section", "cv-groq-overlay ai2");
   overlay.setAttribute("aria-label", "FriendSpace AI conversation");
-
-  const head = el("div", "head cv-groq-head");
-  const mark = el("div", "cv-groq-avatar");
-  const titleBox = el("div", "hd cv-groq-headcopy");
-  titleBox.append(
-    el("div", "cv-groq-title", "FriendSpace AI"),
-    el("div", "sub on", "AI assistant · Active now")
-  );
-  const close = el("button", "ghost ic cv-groq-close", "‹");
-  close.type = "button";
-  close.setAttribute("aria-label", "Back to chats");
+  const head = el("div", "ai-head"), close = el("button", "ai-ic", "‹"), name = el("div", "ai-name", "FriendSpace AI"), infoB = el("button", "ai-ic", "ⓘ");
+  close.type = infoB.type = "button"; close.setAttribute("aria-label", "Back to chats"); infoB.setAttribute("aria-label", "About FriendSpace AI");
   close.onclick = () => closeFriendSpaceAI();
-  head.append(mark, titleBox, close);
-
-  const transcript = el("div", "cv-groq-transcript");
-  transcript.setAttribute("role", "log");
-  transcript.setAttribute("aria-live", "polite");
-
+  head.append(close, name, infoB);
+  const transcript = el("div", "cv-groq-transcript"); transcript.setAttribute("role", "log"); transcript.setAttribute("aria-live", "polite");
   const status = el("div", "typing cv-groq-status");
-  const composer = el("form", "compose cv-groq-compose");
-  const input = el("input", "cv-groq-input");
-  input.placeholder = "Message FriendSpace AI…";
-  input.maxLength = 4000;
-  input.autocomplete = "off";
-  input.setAttribute("aria-label", "Message FriendSpace AI");
-  const send = el("button", "cv-groq-send", "➤");
-  send.type = "submit";
-  send.setAttribute("aria-label", "Send message");
+  const composer = el("form", "ai-compose"), input = el("input", "cv-groq-input"), send = el("button", "ai-send", "➤");
+  input.placeholder = LF("Ask anything…", "Magtanong ng kahit ano…"); input.maxLength = 4000; input.autocomplete = "off"; input.setAttribute("aria-label", "Message FriendSpace AI");
+  send.type = "submit"; send.setAttribute("aria-label", "Send message");
   composer.append(input, send);
-
-  overlay.append(head, transcript, status, composer);
+  overlay.append(el("div", "ai-grab"), head, transcript, status, composer);
   main.append(overlay);
 
-  let busy = false;
-  let historyLoaded = false;
+  // phone: pull the header down to close, like a sheet
+  let y0 = null;
+  head.addEventListener("touchstart", e => { y0 = e.touches[0].clientY; }, {passive: true});
+  head.addEventListener("touchend", e => { if (y0 !== null && e.changedTouches[0].clientY - y0 > 80) closeFriendSpaceAI(); y0 = null; });
 
+  let busy = false, stopper = null, welcome = null;
+  const KEY = "fs_ai_" + me.id;
+  const stored = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const store = list => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(-100))); } catch (e) {} };
+  const remember = (role, content) => store(stored().concat({role, content}));
+  const bottom = () => { transcript.scrollTop = transcript.scrollHeight; };
+  const tool = (icon, label, fn) => { const b = el("button", "ai-tool", icon); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = fn; return b; };
+  const copy = async t => { try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { await appPrompt("Copy", "Select the text and copy it.", t); } };
   const bubble = (role, text) => {
-    const row = el("div", "row" + (role === "user" ? " me" : ""));
-    const col = el("div", "col");
-    const message = el("div", "bub cv-groq-msg " + role);
-    message.textContent = text;
-    col.append(message);
-    row.append(col);
-    transcript.append(row);
-    transcript.scrollTop = transcript.scrollHeight;
-  };
-
-  const welcome = "Hi! I'm FriendSpace AI. Ask me anything — I can help with questions, writing, ideas, coding, and more.";
-
-  const loadSavedConversation = async () => {
-    status.textContent = "Loading your saved conversation…";
-    try {
-      const { data: sessionData, error: sessionError } = await sb.auth.getSession();
-      const accessToken = sessionData?.session?.access_token;
-      if (sessionError || !accessToken) throw new Error("Your session expired. Please sign in again.");
-      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "load" })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data?.error) throw new Error(data?.error || "Couldn't load saved conversation.");
-      const saved = Array.isArray(data.messages) ? data.messages : [];
-      if (saved.length) saved.forEach(item => bubble(item.role === "user" ? "user" : "bot", String(item.content || "")));
-      else bubble("bot", welcome);
-      historyLoaded = true;
-      status.textContent = "";
-    } catch (error) {
-      bubble("bot", welcome);
-      status.textContent = error?.message || "Couldn't load saved conversation. Your previous messages remain saved.";
+    if (welcome) { welcome.remove(); welcome = null; }
+    const row = el("div", "row" + (role === "user" ? " me" : "")), col = el("div", "col");
+    const message = el("div", "bub cv-groq-msg " + role); message.textContent = text; col.append(message);
+    if (role !== "user") {
+      const tools = el("div", "ai-tools");
+      tools.append(tool("↗", "Share", async () => { try { if (navigator.share) return await navigator.share({text}); } catch (e) { if (e && e.name === "AbortError") return; } copy(text); }), tool("⧉", "Copy", () => copy(text)));
+      col.append(tools);
     }
+    row.append(col); transcript.append(row); bottom();
   };
 
-  const setBusy = value => {
-    busy = value;
-    send.disabled = value;
-    input.disabled = value;
-    send.textContent = value ? "…" : "➤";
+  const setBusy = v => { busy = v; input.disabled = v; send.textContent = v ? "■" : "➤"; send.setAttribute("aria-label", v ? "Stop" : "Send message"); };
+  const call = async (body, signal) => {
+    const {data: sd, error} = await sb.auth.getSession(), token = sd?.session?.access_token;
+    if (error || !token) throw new Error("Your session expired. Please sign in again.");
+    const res = await fetch(API, {method: "POST", signal, headers: {"Authorization": `Bearer ${token}`, "Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.error) throw new Error(data?.error || `AI request failed (${res.status}).`);
+    return data;
   };
+  const friendly = e => !navigator.onLine || /failed to fetch|network|load failed/i.test(e?.message || "") ? LF("No internet connection", "Walang internet connection") : (e?.message || "Couldn't connect. Please try again.");
 
   const submit = async event => {
     if (event) event.preventDefault();
-    const message = input.value.trim();
-    if (!message || busy) return;
-
-    bubble("user", message);
-    input.value = "";
-    setBusy(true);
-    status.textContent = "FriendSpace AI is typing…";
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 120000);
-
+    if (busy) { if (stopper) stopper.abort(); return; }
+    const message = input.value.trim(); if (!message) return;
+    bubble("user", message); remember("user", message); input.value = ""; setBusy(true); status.textContent = "FriendSpace AI is typing…";
+    stopper = new AbortController(); const timeout = setTimeout(() => stopper.abort(), 120000);
     try {
-      const { data: sessionData, error: sessionError } = await sb.auth.getSession();
-      const accessToken = sessionData?.session?.access_token;
-      if (sessionError || !accessToken) {
-        throw new Error("Your session expired. Please sign in again.");
-      }
-
-      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
-        method: "POST",
-        signal: controller.signal,
-        headers: {
-          "Authorization": `Bearer ${accessToken}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ action: "chat", message })
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data?.error) {
-        throw new Error(data?.error || `AI request failed (${response.status}).`);
-      }
-
+      const data = await call({action: "chat", message}, stopper.signal);
       const reply = String(data?.reply || "").trim();
       if (!reply) throw new Error("FriendSpace AI returned an empty response. Please try again.");
-
-      bubble("bot", reply);
-      status.textContent = "";
-    } catch (error) {
-      status.textContent = error?.name === "AbortError"
-        ? "FriendSpace AI took too long to respond. Please try again."
-        : (error?.message || "Couldn't connect. Please try again.");
+      bubble("bot", reply); remember("assistant", reply); status.textContent = "";
+      saveS("ai_last", {t: reply.slice(0, 80), at: Date.now()}); render();
+    } catch (e) {
+      status.textContent = e?.name === "AbortError" ? LF("Stopped.", "Itinigil.") : friendly(e);
       input.value = message;
-    } finally {
-      clearTimeout(timeout);
-      setBusy(false);
-      if (overlay.isConnected) input.focus();
-    }
+    } finally { clearTimeout(timeout); setBusy(false); if (overlay.isConnected) input.focus(); }
   };
-
   composer.addEventListener("submit", submit);
   overlay.addEventListener("keydown", e => { if (e.key === "Escape") closeFriendSpaceAI(); });
+
+  const showWelcome = () => {
+    const h = new Date().getHours(), part = h < 12 ? ["morning", "umaga"] : h < 18 ? ["afternoon", "hapon"] : ["evening", "gabi"];
+    welcome = el("div", "ai-hello");
+    welcome.append(el("span", "cv-groq-icon ai-big"), el("h3", null, LF("What's on your mind this " + part[0] + "?", "Ano ang nasa isip mo ngayong " + part[1] + "?")),
+      el("small", null, LF("Messages are generated by AI. Some may be inaccurate.", "Gawa ng AI ang mga sagot. Maaaring may mali.")));
+    [["✎", LF("Help me write a post", "Tulungan mo akong gumawa ng post")], ["✨", LF("Give me caption ideas", "Bigyan mo ako ng mga caption")], ["🛡", LF("How do I keep my account safe?", "Paano ko mapoprotektahan ang account ko?")]].forEach(([ic, t]) => {
+      const c = el("button", "ai-card"); c.type = "button"; c.append(el("span", null, ic), el("b", null, t)); c.onclick = () => { input.value = t; submit(); }; welcome.append(c);
+    });
+    transcript.append(welcome);
+  };
+
+  infoB.onclick = () => {
+    const page = el("div", "ai-info"), back = el("button", "ai-ic", "‹"); back.type = "button"; back.onclick = () => page.remove();
+    const row = (ic, t, sub) => { const r = el("div", "ai-row"), m = el("div"); m.append(el("b", null, t), el("small", null, sub)); r.append(el("span", null, ic), m); return r; };
+    const share = el("button", "ai-share", "↗ " + LF("Share", "I-share")); share.type = "button";
+    share.onclick = async () => { const url = location.origin + location.pathname; try { if (navigator.share) return await navigator.share({title: "FriendSpace AI", url}); } catch (e) { if (e && e.name === "AbortError") return; } copy(url); };
+    page.append(back, el("span", "cv-groq-icon ai-big"), el("h3", null, "FriendSpace AI"), share,
+      row("✨", LF("What it can do", "Mga kaya nito"), LF("Questions, writing, ideas, coding and more", "Tanong, pagsusulat, ideya, code at iba pa")),
+      row("⚠", LF("Accuracy", "Katumpakan"), LF("Answers are generated by AI and may be wrong. Check important things.", "Gawa ng AI ang sagot at maaaring mali. I-check ang mahahalaga.")),
+      row("🔒", LF("Your conversation", "Ang usapan mo"), LF("Saved to your account so you can continue it later.", "Naka-save sa account mo para maituloy mo.")));
+    overlay.append(page);
+  };
+
   syncFriendSpaceAILauncher();
-  loadSavedConversation();
+  // show the copy on this device right away, then take the server's if it has more
+  const local = stored(), show = list => list.forEach(m => bubble(m.role === "user" ? "user" : "bot", String(m.content || "")));
+  show(local);
+  status.textContent = local.length ? "" : LF("Loading…", "Naglo-load…");
+  try {
+    const data = await call({action: "load"}), saved = Array.isArray(data.messages) ? data.messages : [];
+    status.textContent = "";
+    if (saved.length > local.length && stored().length === local.length && !busy) {
+      transcript.replaceChildren(); welcome = null; show(saved); store(saved.map(m => ({role: m.role, content: m.content})));
+    } else if (!transcript.childElementCount) showWelcome();
+  } catch (e) { if (!transcript.childElementCount) { showWelcome(); status.textContent = friendly(e); } }
   input.focus();
 }
 async function openFriendSpaceSupport(container) {
@@ -7787,10 +7883,11 @@ async function openRoom(id) {
   if (callable(r)) (members[id] || []).filter(u => u !== me.id).slice(0, 8).forEach(u => inboxChan(u));
   if (latest[id]) markRead(id, latest[id].created_at);
   render();
-  const box = $("#msgs"); box.replaceChildren();
+  const box = $("#msgs"); box.replaceChildren(netWait(() => openRoom(id)));
   const {data, error} = await sb.from("messages").select("*").eq("room_id", id).order("created_at", {ascending: false}).limit(200);
   if (cur !== id) return;
-  if (error) { box.textContent = error.message; return; }
+  if (error) { box.replaceChildren(!navigator.onLine || /fetch|network|load failed/i.test(error.message) ? netPanel(() => openRoom(id)) : el("div", "empty", error.message)); return; }
+  box.replaceChildren();
   if ((r.is_dm || r.is_group) && data.length < 200) box.append(r.is_dm ? dmIntro(r) : grpIntro(r));
   else if (!data.length) box.append(el("div", "empty", "No messages yet. Start the conversation!"));
   await ensureNames(data.flatMap(m => { const c = sysLog(m.body); return c && c.k === "add" ? [m.user_id, ...c.v.split(",")] : [m.user_id]; }));
@@ -7871,7 +7968,7 @@ function addMsg(m, forRoom) {
   const pic = el("div", "pic hide"), bub = el("div", "bub"), tm = el("div", "tm"), acts = el("div", "acts"), rq = el("div", "rpq hide"), rx = el("div", "rxs hide");
   // one tap on a message: reactions + Reply / Edit / Unsend
   col.onclick = e => {
-    if (e.target.closest("img,video,button,a,.rxs,.rpq,.mtile,.stcard")) return;
+    if (!e.target.closest(".stkb") && e.target.closest("img,video,button,a,.rxs,.rpq,.mtile,.stcard")) return;
     const o = rows[m.id]; if (!o || o.m.deleted_at || callLog(o.m.body)) return;
     if (String(getSelection()).trim()) return;
     e.stopPropagation(); openMpop(o.m, o.bub.classList.contains("hide") ? o.pic : o.bub);
@@ -8034,7 +8131,7 @@ function openMpop(m, anchor) {
   RXK.forEach(k => { const b = el("button", k === mine ? "on" : ""); b.type = "button"; b.title = RXS[k].n; b.innerHTML = RXS[k].s; b.onclick = e => { e.stopPropagation(); closeMpop(); setRx(m, k); }; bar.append(b); });
   const act = (ic, t, fn, cls) => { const b = el("button", cls || ""); b.type = "button"; b.append(el("span", null, ic), document.createTextNode(t)); b.onclick = e => { e.stopPropagation(); closeMpop(); fn(); }; acts.append(b); };
   act("↩", "Reply", () => setReply(m));
-  if (m.user_id === me.id) { if (m.body) act("✎", "Edit", () => startEdit(m)); act("🗑", "Take back", () => unsend(m), "dng"); }
+  if (m.user_id === me.id) { if (m.body && !stickerTag(m.body)) act("✎", "Edit", () => startEdit(m)); act("🗑", "Take back", () => unsend(m), "dng"); }
   else act("⚑", "Report", () => reportMessage(m), "dng");
   pop.append(bar, acts); document.body.append(pop);
   const a = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, top = DT() ? 80 : 8;
@@ -8181,7 +8278,7 @@ $("#f").onsubmit = async e => {
     const vid = pend.file.type.startsWith("video/");
     if (vid) $("#send").textContent = "…";
     let blob, ct = "image/jpeg", ext = "jpg";
-    if (vid) { const r = await compressVideo(pend.file, vidStatus); blob = r.blob; ct = r.type; ext = r.ext; } else blob = await shrink(pend.file);
+    if (vid) { const r = await compressVideo(pend.file, vidStatus); blob = r.blob; ct = r.type; ext = r.ext; } else if (pend.file.type === "image/gif") { blob = pend.file; ct = "image/gif"; ext = "gif"; } else blob = await shrink(pend.file);
     if (blob.size > (perk("vidMB") * 1048576)) throw new Error("Video is too big (max " + perk("vidMB") + " MB after compression).");
     const path = rp(me.id + "/" + uid() + "." + ext);
     const up = await media.upload(path, blob, {cacheControl: "31536000", contentType: ct});
@@ -12301,7 +12398,15 @@ html.dt .side .tabs::before{box-sizing:border-box}
   const card = (...k) => div("c", ...k), none = x => card(E("div", null, x));
   const shell = (title, back, ...extra) => { if (!root || !root.isConnected) { root = E("div"); root.id = "fsg"; document.body.append(root); } const w = div("w", div("h", B("←", back), E("b", null, title), ...extra)); root.replaceChildren(w); root.scrollTop = 0; return w; };
   const close = () => { root && root.remove(); root = null; if (window.fsgFeedLoad) window.fsgFeedLoad(fmode).then(() => fkeep(() => {})); };
-  const load = async (box, fn) => { try { await fn(); } catch (e) { box.append(none("Couldn't load: " + (e.message || e) + " (did you run the new SQL?)")); } };
+  const load = async (box, fn) => {
+    const wait = netWait(() => home()); box.append(wait);
+    try { await fn(); wait.remove(); }
+    catch (e) {
+      wait.remove();
+      if (!navigator.onLine || /fetch|network|load failed/i.test(e.message || e)) box.append(netPanel(() => home()));
+      else box.append(none("Couldn't load: " + (e.message || e) + " (did you run the new SQL?)"));
+    }
+  };
   const names = async ids => ids.length ? Object.fromEntries((await Q(from("profiles").select("id,username").in("id", [...new Set(ids)]))).map(p => [p.id, p.username])) : {};
   const av = (t, url) => { const a = E("div", "a", url ? "" : (t || "?")[0].toUpperCase()); if (url) a.style.backgroundImage = `url("${encodeURI(url)}")`; return a; };
   const row = (title, sub, url, fn, ...end) => { const r = div("i", av(title, url), div("g", E("b", null, title), E("small", null, sub)), ...end); r.onclick = fn; return r; };
@@ -13219,5 +13324,263 @@ body:has(.cm-sheet) #cv-groq-floating-launch,body:has(.pov) #cv-groq-floating-la
 </script>
 <style>/* phone Clips: the plus button replaces the "Add a clip" bar (the bar stays only while there are no clips) */
 html:not(.dt) body:has(.rl .radd) .cmp.cmp-clip{display:none!important}
+</style>
+<style>
+#pinbar{display:block;width:calc(100% - 16px);margin:4px 8px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card,var(--bg));color:var(--tx);font:600 13px inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;flex:none}
+.lkp{display:block;margin-top:6px;max-width:260px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);color:var(--tx);text-decoration:none}
+.lkp img{display:block;width:100%;max-height:150px;object-fit:cover}
+.lkp b,.lkp small{display:block;padding:2px 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lkp b{padding-top:7px;font-size:13px}.lkp small{padding-bottom:8px;opacity:.65;font-size:11px}
+.gifg{columns:2;column-gap:6px;padding:8px 12px;max-height:50vh;overflow-y:auto}.gifg img{width:100%;margin-bottom:6px;border-radius:8px;cursor:pointer}
+.gifq{display:block;width:calc(100% - 24px);margin:0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--tx);font:inherit}
+.gifc{display:block;padding:0 14px;opacity:.6}
+</style>
+<script>
+// ===== chat extras: copy, forward, pin, remove for you, GIF, link preview, group photo, admin delete, block =====
+(() => {
+  const GIPHY_KEY = "";   // paste a free GIPHY API key here to get GIF search; without it you can send .gif files
+  const room = () => rooms.find(x => x.id === cur);
+  const hidden = () => Array.isArray(S.hidden_msgs) ? S.hidden_msgs : [];
+  const plain = m => { const s = storyTag(m.body); return safeMessageText(s ? s.text : m.body || ""); };
+  const usable = m => !m.deleted_at && !sysText(m) && !callLog(m.body);
+  const amAdmin = r => !!r && r.is_group && isGroupAdmin(r, me.id);
+  const urlIn = t => (/https?:\/\/[^\s<>"']+/i.exec(t || "") || [""])[0].replace(/[).,!?]+$/, "");
+
+  // ---- link preview + hidden messages ----
+  function preview(m) {
+    const o = rows[m.id]; if (!o) return;
+    if (hidden().includes(String(m.id))) { o.row.style.display = "none"; return; }
+    o.bub.querySelectorAll(".lkp").forEach(n => n.remove());
+    const link = !m.deleted_at && !/^\[\[/.test(m.body || "") && urlIn(m.body); if (!link) return;
+    let u; try { u = new URL(link); } catch (e) { return; }
+    const a = el("a", "lkp"), yt = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/))([\w-]{11})/.exec(link);
+    a.href = u.href; a.target = "_blank"; a.rel = "noopener noreferrer";
+    const pic = yt ? "https://i.ytimg.com/vi/" + yt[1] + "/hqdefault.jpg" : (/\.(gif|png|jpe?g|webp)$/i.test(u.pathname) ? u.href : "");
+    if (pic) { const im = el("img"); im.src = pic; im.alt = ""; im.loading = "lazy"; im.onerror = () => im.remove(); a.append(im); }
+    a.append(el("b", null, yt ? "YouTube" : u.hostname.replace(/^www\./, "")), el("small", null, (u.pathname + u.search).slice(0, 60)));
+    o.bub.append(a); o.bub.classList.remove("hide");
+  }
+  const fill0 = window.fill;
+  window.fill = function (m) { const r = fill0.apply(this, arguments); preview(m); return r; };
+
+  async function removeForMe(m) {
+    if (!(await appConfirm("Remove for you?", "Only you will stop seeing this message.", "Remove"))) return;
+    saveS("hidden_msgs", hidden().concat(String(m.id)).slice(-500));
+    if (rows[m.id]) rows[m.id].row.style.display = "none";
+  }
+  async function copy(m) {
+    const t = plain(m);
+    try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { await appPrompt("Copy message", "Select the text and copy it.", t); }
+  }
+  function forward(m) {
+    const {body} = sheet("Forward to");
+    const list = rooms.filter(r => r.id !== cur && !(r.is_dm && blocked.has(other(r))) && !roomLimited(r));
+    if (!list.length) return body.append(el("div", "hint", "No other chats yet."));
+    list.forEach(r => {
+      const b = actRow("➤", title(r), async () => {
+        if (b.disabled) return; b.disabled = true;
+        let path = null;
+        try {
+          if (m.image_path) {   // forwarded files get their own copy, so taking back the original doesn't break them
+            const res = await fetch(await imgUrl(m.image_path)); if (!res.ok) throw new Error("Couldn't load the file");
+            const blob = await res.blob(), ext = m.image_path.split(".").pop();
+            path = rp(me.id + "/" + uid() + "." + ext);
+            const up = await media.upload(path, blob, {cacheControl: "31536000", contentType: blob.type}); if (up.error) throw up.error;
+          }
+          const s = storyTag(m.body), row = {room_id: r.id, body: s ? s.text : (m.body || "")}; if (path) row.image_path = path;
+          const {data, error} = await sb.from("messages").insert(row).select().single(); if (error) { if (path) media.remove([path]); throw error; }
+          showSent(data, r.id); toast("Sent to " + title(r));
+        } catch (e) { b.disabled = false; alert(e.message || "Couldn't forward"); }
+      });
+      body.append(b);
+    });
+  }
+
+  // ---- pins: shared in DMs and group chats, private in Global ----
+  let pins = [], pinsOK = true;
+  const shared = r => !!(r && (r.is_dm || r.is_group));
+  const mine = () => Array.isArray(S.my_pins) ? S.my_pins : [];
+  async function loadPins() {
+    const r = room(), rid = cur; pins = []; drawPins(); if (!r) return;
+    let ids;
+    if (shared(r)) { const q = await sb.from("message_pins").select("message_id").eq("room_id", String(rid)); pinsOK = !q.error; ids = (q.data || []).map(x => String(x.message_id)); }
+    else ids = mine().filter(x => x.r === String(rid)).map(x => x.m);
+    if (!ids.length || cur !== rid) return;
+    const q = await sb.from("messages").select("*").in("id", ids);
+    if (cur !== rid) return;
+    pins = (q.data || []).filter(x => !x.deleted_at && ids.includes(String(x.id))); drawPins();
+  }
+  function drawPins() {
+    let bar = document.getElementById("pinbar");
+    if (!bar) { bar = el("button"); bar.id = "pinbar"; bar.type = "button"; const box = $("#msgs"); box.parentNode.insertBefore(bar, box); }
+    bar.style.display = pins.length ? "" : "none"; if (!pins.length) return;
+    const last = pins[pins.length - 1];
+    bar.textContent = "📌 " + (plain(last) || "Photo or video") + (pins.length > 1 ? "  (+" + (pins.length - 1) + ")" : "");
+    bar.onclick = () => {
+      const {body} = sheet("Pinned messages");
+      pins.slice().reverse().forEach(m => {
+        body.append(actRow("📌", (names[m.user_id] || "Someone") + ": " + (plain(m) || "Photo or video").slice(0, 80), () => {
+          const o = rows[m.id]; closeSheet(); if (o) o.row.scrollIntoView({block: "center", behavior: "smooth"}); else toast("This message is older than what's loaded");
+        }), actRow("✕", "Unpin", () => { closeSheet(); pin(m, true); }));
+      });
+    };
+  }
+  const isPinned = m => pins.some(x => String(x.id) === String(m.id));
+  async function pin(m, off) {
+    const r = room(); if (!r) return;
+    if (shared(r)) {
+      if (!pinsOK) return alert("Run chat_extras.sql in the Supabase SQL Editor first.");
+      const q = off ? await sb.from("message_pins").delete().eq("room_id", String(cur)).eq("message_id", String(m.id))
+                    : await sb.from("message_pins").insert({room_id: String(cur), message_id: String(m.id)});
+      if (q.error) return alert(q.error.message);
+    } else {
+      const rest = mine().filter(x => x.m !== String(m.id));
+      saveS("my_pins", off ? rest : rest.concat({r: String(cur), m: String(m.id)}).slice(-50));
+    }
+    toast(off ? "Unpinned" : "Pinned"); loadPins();
+  }
+  const openRoom0 = window.openRoom;
+  window.openRoom = async function (id) { const r = await openRoom0.apply(this, arguments); loadPins(); return r; };
+
+  async function adminDelete(m) {
+    if (!(await appConfirm("Delete this message?", "It will disappear for everyone in the group.", "Delete"))) return;
+    const q = await sb.rpc("admin_delete_message", {mid: String(m.id)});
+    if (q.error) return alert(/admin_delete_message/.test(q.error.message) ? "Run chat_extras.sql in the Supabase SQL Editor first." : q.error.message);
+    if (m.image_path) media.remove([m.image_path]);
+    afterChange(Object.assign({}, m, {deleted_at: new Date().toISOString(), body: "", image_path: null}));
+  }
+
+  // ---- extra actions in the message menu ----
+  const mpop0 = window.openMpop;
+  window.openMpop = function (m, anchor) {
+    mpop0.apply(this, arguments);
+    const pop = document.getElementById("mpop"), acts = pop && pop.querySelector(".mpa"); if (!acts) return;
+    const add = (ic, t, fn, cls) => { const b = el("button", cls || ""); b.type = "button"; b.append(el("span", null, ic), document.createTextNode(t)); b.onclick = e => { e.stopPropagation(); closeMpop(); fn(); }; acts.append(b); };
+    if (usable(m)) {
+      if (plain(m)) add("⧉", "Copy", () => copy(m));
+      if (!clipTag(m.body) || m.body) add("➤", "Forward", () => forward(m));
+      add("📌", isPinned(m) ? "Unpin" : "Pin", () => pin(m, isPinned(m)));
+    }
+    add("✕", "Remove for you", () => removeForMe(m));
+    if (usable(m) && m.user_id !== me.id && amAdmin(room())) add("🗑", "Delete for everyone", () => adminDelete(m), "dng");
+    const b = pop.getBoundingClientRect(), a = anchor.getBoundingClientRect(), top = DT() ? 80 : 8;
+    let y = a.top - b.height - 8; if (y < top) y = Math.min(a.bottom + 8, innerHeight - b.height - 8);
+    pop.style.top = Math.max(top, y) + "px"; pop.style.maxHeight = (innerHeight - top - 8) + "px"; pop.style.overflowY = "auto";
+  };
+
+  // ---- GIF ----
+  function sendGifFile() {
+    const i = el("input"); i.type = "file"; i.accept = "image/gif";
+    i.onchange = () => { const f = i.files[0]; if (!f) return; if (f.size > 8 * 1048576) return alert("GIF is too large (max 8 MB)."); closeSheet(); setPend(f); };
+    i.click();
+  }
+  function gifs() {
+    if (!GIPHY_KEY) return sendGifFile();
+    const {body} = sheet("GIF"), q = el("input"), grid = el("div", "gifg"), own = actRow("➕", "Send a GIF from this device", sendGifFile);
+    q.placeholder = "Search GIPHY"; q.className = "gifq"; let t = 0;
+    const load = async () => {
+      const term = q.value.trim();
+      try {
+        const res = await fetch("https://api.giphy.com/v1/gifs/" + (term ? "search?q=" + encodeURIComponent(term) + "&" : "trending?") + "api_key=" + GIPHY_KEY + "&limit=24&rating=pg-13");
+        const j = await res.json(); grid.replaceChildren();
+        (j.data || []).forEach(g => {
+          const im = el("img"); im.src = g.images.fixed_width.url; im.alt = g.title || "GIF";
+          im.onclick = async () => { const rid = cur; closeSheet(); const {data, error} = await sb.from("messages").insert({room_id: rid, body: g.images.original.url.split("?")[0]}).select().single(); if (error) return alert(error.message); showSent(data, rid); };
+          grid.append(im);
+        });
+      } catch (e) { grid.replaceChildren(el("div", "hint", "Couldn't load GIFs.")); }
+    };
+    q.oninput = () => { clearTimeout(t); t = setTimeout(load, 400); };
+    body.append(q, grid, el("small", "gifc", "Powered by GIPHY"), own); load();
+  }
+  const stickers0 = window.openStickers;
+  window.openStickers = function () {
+    stickers0.apply(this, arguments);
+    const sh = document.querySelector("#sheet .sbody"); if (sh && cur && !editing) sh.prepend(actRow("🖼", "Send a GIF", () => { closeSheet(); gifs(); }));
+  };
+  document.querySelectorAll("#stkb").forEach(b => b.onclick = () => window.openStickers());
+
+  // ---- group photo ----
+  const loadChats0 = window.loadChatsNow;
+  window.loadChatsNow = async function () {
+    await loadChats0.apply(this, arguments);
+    let changed = false;
+    await Promise.all(rooms.filter(r => r.is_group && r.photo_path).map(async r => { const u = await imgUrl(r.photo_path); if (u && photoUrl[r.id] !== u) { photoUrl[r.id] = u; changed = true; } }));
+    if (changed) { render(); if (cur) updateHead(); }
+  };
+  function groupPhoto(r) {
+    const i = el("input"); i.type = "file"; i.accept = "image/*";
+    i.onchange = async () => {
+      const f = i.files[0]; if (!f) return;
+      try {
+        const blob = await shrink(f), path = rp(me.id + "/" + uid() + ".jpg");
+        const up = await media.upload(path, blob, {cacheControl: "31536000", contentType: "image/jpeg"}); if (up.error) throw up.error;
+        const q = await sb.rpc("set_group_photo", {rid: String(r.id), path}); if (q.error) { media.remove([path]); throw q.error; }
+        r.photo_path = path; photoUrl[r.id] = await imgUrl(path); render(); updateHead(); openInfo(); toast("Group photo updated");
+      } catch (e) { alert(/set_group_photo/.test(e.message || "") ? "Run chat_extras.sql in the Supabase SQL Editor first." : e.message || "Couldn't update the photo"); }
+    };
+    i.click();
+  }
+
+  // ---- chat info: group photo (admins) and block (DMs) ----
+  const info0 = window.openInfo;
+  window.openInfo = function (view) {
+    info0.apply(this, arguments);
+    const r = room(), p = $("#info"); if (!r || view) return;
+    if (amAdmin(r)) p.querySelector(".itop").append(actRow("📷", "Change group photo", () => groupPhoto(r)));
+    if (r.is_dm) { const u = other(r), on = blocked.has(u); p.append(actRow("🚫", on ? "Unblock" : "Block", async () => { await (on ? doUnblock(u) : doBlock(u)); updateHead(); openInfo(); }, "red")); }
+  };
+})();
+</script>
+<style>/* desktop: making a story uses a story-sized column, like the viewer */
+html.dt .story-make{top:12px!important;bottom:12px!important;left:50%!important;right:auto!important;width:min(420px,calc((100vh - 24px)*.62));min-width:340px;transform:translateX(-50%);border-radius:18px;overflow:hidden;box-shadow:0 0 0 100vmax rgba(0,0,0,.78)}
+</style>
+<style>.nonet{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:12vh 28px 110px}.nonet svg{opacity:.55}</style>
+<style>/* feed skeleton */
+.skl{width:100%}.skl i{display:block;border-radius:8px;background:rgba(128,128,128,.22);animation:sklp 1.2s ease-in-out infinite}
+.skl .p{padding:14px 14px 18px;border-bottom:1px solid var(--line)}.skl .h{display:flex;align-items:center;gap:10px}
+.skl .c{width:42px;height:42px;border-radius:50%}.skl .a{width:130px;height:12px;margin-bottom:8px}.skl .b{width:80px;height:10px}
+.skl .t{height:12px;margin-top:14px}.skl .t.s{width:60%;margin-top:8px}.skl .m{height:220px;margin-top:14px;border-radius:14px}
+.skl .big{height:70vh;margin:12px;border-radius:18px}
+@keyframes sklp{50%{opacity:.45}}
+</style>
+<style>html.ai-hide #cv-groq-floating-launch{display:none!important}</style>
+<script>
+// the floating AI button belongs to the Messages list only: hide it on every other screen, page or popup
+(() => {
+  const sync = () => {
+    const l = document.getElementById("list"); let ok = typeof tab !== "undefined" && tab === "chats" && !!l;
+    // phone: an open chat slides over the list
+    if (ok && !document.documentElement.classList.contains("dt") && document.querySelector("#app.open")) ok = false;
+    if (ok) {
+      const r = l.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const top = r.width && r.height ? document.elementsFromPoint(x, y).find(n => !n.closest("#cv-groq-floating-launch,.stoast,#toast")) : null;
+      ok = !!top && l.contains(top);   // something else is covering the list
+    }
+    document.documentElement.classList.toggle("ai-hide", !ok);
+  };
+  let t = 0; const run = () => { if (!t) t = setTimeout(() => { t = 0; sync(); }, 120); };
+  new MutationObserver(run).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"]});
+  addEventListener("resize", run); document.addEventListener("click", run, true); document.addEventListener("transitionend", run);
+  run();
+})();
+</script>
+<style>/* FriendSpace AI */
+.cv-groq-overlay.ai2{display:flex;flex-direction:column;background:var(--bg)}
+.ai-grab{width:40px;height:4px;margin:8px auto 0;border-radius:4px;background:#8886;flex:none}html.dt .ai-grab{display:none}
+.ai2 .ai-head{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none;touch-action:none}.ai2 .ai-name{flex:1;text-align:center;font-weight:800}
+.ai2 .ai-ic{width:40px;height:40px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tx);font-size:24px;line-height:1;cursor:pointer;flex:none}
+.ai2 .cv-groq-transcript{flex:1;min-height:0;overflow-y:auto;padding:10px 14px}
+.ai-hello{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding-top:6vh;max-width:520px;margin:0 auto}
+.ai-hello h3,.ai-info h3{margin:6px 0 0;font-size:19px}.ai-hello small{opacity:.65;margin-bottom:8px}
+.cv-groq-icon.ai-big{width:84px;height:84px;flex:none;display:block}.cv-groq-icon.ai-li{width:52px;height:52px;flex:none}
+.ai-card{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border:1px solid var(--line);border-radius:16px;background:transparent;color:var(--tx);font:inherit;text-align:left;cursor:pointer}
+.ai-tools{display:flex;gap:8px;margin:6px 0 4px}.ai-tool{width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(128,128,128,.16);color:var(--tx);cursor:pointer}
+.ai-compose{display:flex;align-items:center;gap:8px;flex:none;margin:6px 10px calc(10px + env(safe-area-inset-bottom,0px));padding:5px 6px 5px 16px;border:1px solid var(--line);border-radius:999px;background:var(--bg2,var(--bg))}
+.ai-compose input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;padding:9px 0}
+.ai-send{width:40px;height:40px;flex:none;padding:0;border:0;border-radius:50%;background:var(--accent,#2563eb);color:#fff;cursor:pointer}
+.ai-info{position:absolute;inset:0;z-index:5;background:var(--bg);overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 18px}
+.ai-info>.ai-ic{align-self:flex-start}.ai-share{border:0;border-radius:999px;padding:10px 18px;background:rgba(128,128,128,.16);color:var(--tx);font:inherit;font-weight:700;cursor:pointer}
+.ai-row{display:flex;gap:14px;align-items:flex-start;width:100%;max-width:520px;padding:10px 0}.ai-row b,.ai-row small{display:block}.ai-row small{opacity:.65}
 </style>
 </body></html>
