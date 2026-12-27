@@ -4702,7 +4702,7 @@ function feedRender() {
   if (DT()) fm.append(hb, tt, lv); else fm.append(hb, tt, bl, lv);
   top.append(fm);
   // "Share something…"
-  const cmp = el("div", "cmp"), ph = el("div", "cph", fmode === "clip" ? "Add a clip" : "Share something…"), gi = el("button", "pi2");
+  const cmp = el("div", "cmp" + (fmode === "clip" ? " cmp-clip" : "")), ph = el("div", "cph", fmode === "clip" ? "Add a clip" : "Share something…"), gi = el("button", "pi2");
   ph.onclick = () => openDraft(); gi.type = "button"; gi.innerHTML = FI.photo; gi.onclick = () => pickMedia();
   cmp.append(avatar(me.id, (names[me.id] || "?")[0].toUpperCase(), "fa"), ph, gi); (DT() ? top : box).append(cmp);   // phone: scrolls with the feed, outside the sticky header
   if (false) { // replaced by the full-screen composer (openComposer)
@@ -12444,7 +12444,8 @@ html.dt .side .tabs::before{box-sizing:border-box}
     paintLk();
     const cm = btn0(FI.cmt, p.coms.length, () => { asCmt(p, who, admin, true); openCmts(p, () => { p.coms = fcm[p.ck]; cm.innerHTML = FI.cmt + "<span>" + p.coms.length + "</span>"; }); });
     const sh = btn0("↗", "Share", () => share(g.name, link(g, p)));
-    sd.append(rav, lk, cm, sh);
+    const ad = E("button", "radd", "+"); ad.type = "button"; ad.setAttribute("aria-label", "Add a clip"); ad.onclick = e => { e.stopPropagation(); openDraft(); };
+    sd.append(ad, rav, lk, cm, sh);
     const mt = E("button", "rmute", clipMuted ? "🔇" : "🔊"); mt.type = "button";
     mt.onclick = () => { clipMuted = !clipMuted; document.querySelectorAll(".rl video").forEach(x => x.muted = clipMuted); document.querySelectorAll(".rmute").forEach(n => n.textContent = clipMuted ? "🔇" : "🔊"); };
     v.onclick = () => v.paused ? v.play().catch(() => {}) : v.pause();
@@ -13187,5 +13188,36 @@ html:not(.dt) .cm-panel .fci2 .t2>.rpi svg{width:18px;height:18px}
 <style>/* the floating AI button must not cover comments */
 body:has(.cm-sheet) #cv-groq-floating-launch,body:has(.pov) #cv-groq-floating-launch{display:none!important}
 #pop{z-index:200!important}
+</style>
+<script>
+// Clips: the first clip sits under the "Add a clip" bar, so give it only the space that is left
+(() => {
+  const fit = () => {
+    const r = document.querySelector(".rl"); if (!r || !r.offsetParent) return;
+    if (document.documentElement.classList.contains("dt")) {
+      let y = r.getBoundingClientRect().top; for (let n = r.parentElement; n; n = n.parentElement) y += n.scrollTop;
+      const dh = y > 0 && y < innerHeight / 2 ? Math.round(innerHeight - y - 12) + "px" : "";
+      if (dh && r.dataset.fit !== dh) { r.dataset.fit = dh; r.style.setProperty("height", dh, "important"); }
+      return;
+    }
+    let sc = r.parentElement;
+    while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    if (!sc) return;
+    const above = Math.round(r.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop);
+    // no "Add a clip" bar: full height like the other clips
+    const bar = document.querySelector(".cmp.cmp-clip");
+    const h = bar && bar.offsetParent && above > 0 && above < sc.clientHeight / 2 ? (sc.clientHeight - above) + "px" : "";
+    if ((r.dataset.fit || "") === h) return;
+    r.dataset.fit = h;
+    if (h) r.style.setProperty("height", h, "important"); else r.style.removeProperty("height");
+  };
+  let raf = 0; const run = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); }); };
+  new MutationObserver(run).observe(document.body, {childList: true, subtree: true});
+  addEventListener("resize", run);
+  document.addEventListener("click", () => setTimeout(run, 300));
+})();
+</script>
+<style>/* phone Clips: the plus button replaces the "Add a clip" bar (the bar stays only while there are no clips) */
+html:not(.dt) body:has(.rl .radd) .cmp.cmp-clip{display:none!important}
 </style>
 </body></html>
