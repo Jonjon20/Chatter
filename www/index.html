@@ -10682,7 +10682,17 @@ var C=[
   function extras(root, live, o) {
     var bt = root.col.querySelector(".bt"), inp = bt.querySelector("input"), top = root.col.querySelector(".top"), cnt = top.querySelector(".cnt");
     var t0 = Date.now(), peak = 0, hearts = 0, facing = "user", busy = false;
-    function btn(txt, label, fn) { var b = h("button", "ib", txt); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = fn; bt.appendChild(b); return b; }
+    var SVG = {
+      "😊": '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>',
+      "🔁": '<path d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>',
+      "↗": '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/>',
+      "📷": '<path d="M2 7h13v10H2zM15 10l7-3v10l-7-3"/>',
+      "🚫": '<path d="M2 7h13v10H2zM15 10l7-3v10l-7-3M3 3l18 18"/>',
+      "🔄": '<path d="M4 8h4l1.5-2h5L16 8h4v11H4zM9 13a3 3 0 0 1 5.5-1.5M15 14a3 3 0 0 1-5.5 1.5M14.5 9.5v2h-2M9.5 17.500v-2h2"/>',
+      "🪑": '<path d="M7 12V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v7M5 12h14v3H5zM7 15v6M17 15v6"/>'
+    };
+    var svg = function (k) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + SVG[k] + '</svg>'; };
+    function btn(txt, label, fn) { var b = h("button", "ib"); b.innerHTML = svg(txt); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = fn; bt.appendChild(b); return b; }
     function close() { var x = root.col.querySelector(".fxp"); if (x) x.remove(); return !!x; }
     function panel(cls) { close(); var d = h("div", "fxp " + cls); root.col.appendChild(d); return d; }
     function dur() { var n = Math.floor((Date.now() - t0) / 1000); return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"); }
@@ -10709,7 +10719,7 @@ var C=[
     });
     if (o.host) {
       if (live.mode === "camera") { var camOff = false, cam = btn("📷", "Turn camera off", function () {
-        camOff = !camOff; o.host.camState(camOff); cam.classList.toggle("on", camOff); cam.textContent = camOff ? "🚫" : "📷"; cam.title = camOff ? "Turn camera on" : "Turn camera off"; cam.setAttribute("aria-label", cam.title);
+        camOff = !camOff; o.host.camState(camOff); cam.classList.toggle("on", camOff); cam.innerHTML = svg(camOff ? "🚫" : "📷"); cam.title = camOff ? "Turn camera on" : "Turn camera off"; cam.setAttribute("aria-label", cam.title);
       }); }
       if (live.mode === "camera") btn("🔄", "Flip camera", function () {
         if (busy) return; busy = true; var next = facing === "user" ? "environment" : "user";
@@ -12061,5 +12071,9 @@ html.dt .lvo.voice .cm,html.dt .lvo.multi .cm{top:70px;bottom:70px;left:auto;rig
 html.dt .lvo.voice .fxnew,html.dt .lvo.multi .fxnew{left:auto;right:24px}
 html.dt .lvo .fxp{left:auto;width:320px}
 }
+</style>
+<style id="icofs">
+.lvo .bt .ib{display:flex;align-items:center;justify-content:center;padding:0}
+.lvo .seat.off::before{content:"";width:18px;height:18px;padding:0;background:rgba(0,0,0,.6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 9V6a3 3 0 0 1 6 0v5m-1 3a3 3 0 0 1-5-2M5 11a7 7 0 0 0 11 5.7M12 18v3M3 3l18 18'/%3E%3C/svg%3E") center/13px no-repeat}
 </style>
 </body></html>
