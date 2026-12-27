@@ -4745,7 +4745,7 @@ function feedRender() {
   mix.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
   if (!mix.length) box.append(floading ? spinEl() : el("div", "hint", fmode === "clip" ? "No clips yet. Add the first one!" : "No posts yet. Follow people or post something."));
   if (fmode === "clip") {
-    box.style.setProperty("--ftop", top.offsetHeight + "px");
+    box.style.setProperty("--ftop", top.offsetHeight + "px"); box.style.setProperty("--rh", box.clientHeight + "px");
     mix.forEach((m, i) => { m.draw(); if (i === 3 && mix.length > 4) box.append(friendspaceClipBannerAd()); });
     watchReels(); return;
   }
@@ -11497,24 +11497,26 @@ html.dt #fsfab{display:none}
   document.body.appendChild(fab);
   fab.onclick=function(){openDraft();};
   var io=null,target=null,away=false;
-  function placeClip(){
-    var vh=window.innerHeight,best=null,bo=0;
-    document.querySelectorAll(".rl").forEach(function(rl){var q=rl.getBoundingClientRect(),o=Math.min(q.bottom,vh)-Math.max(q.top,0);if(o>bo){bo=o;best=rl;}});
-    var sd=best&&best.querySelector(".sd");
-    if(!sd){fab.style.top="92px";fab.style.bottom="auto";fab.style.left="16px";fab.style.right="auto";return;}
-    var r=sd.getBoundingClientRect();
-    fab.style.left=(r.left+r.width/2-28)+"px";fab.style.right="auto";fab.style.bottom="auto";
-    fab.style.top=Math.max(80,r.top-56-10)+"px";
+  function placeClip(){   // Clips: nakatayo ang +, unti-unting naglalaho habang nag-i-scroll at lumilitaw sa susunod na clip
+    var reels=[].slice.call(document.querySelectorAll(".rl")),box=reels[0]&&reels[0].parentNode;
+    if(!box)return;
+    var cb=box.getBoundingClientRect(),ft=parseFloat(getComputedStyle(box).getPropertyValue("--ftop"))||0,snap=cb.top,best=null,bd=1e9;
+    reels.forEach(function(rl){var d=Math.abs(rl.getBoundingClientRect().top-snap);if(d<bd){bd=d;best=rl;}});
+    var sd=best&&best.querySelector(".sd");if(!sd)return;
+    var h=best.offsetHeight||600,sr=sd.getBoundingClientRect(),shift=best.getBoundingClientRect().top-snap;
+    fab.style.left=(sr.left+sr.width/2-28)+"px";fab.style.right="auto";fab.style.bottom="auto";
+    fab.style.top=(sr.top-shift-56-10)+"px";
+    fab.style.opacity=Math.max(0,Math.min(1,1-bd/(h*0.45)));
   }
-  var rafP=0;document.addEventListener("scroll",function(){if(fmode!=="clip"||!fab.classList.contains("show")||rafP)return;rafP=requestAnimationFrame(function(){rafP=0;placeClip();});},true);
+  var rafP=0;document.addEventListener("scroll",function(){if(fmode!=="clip"||rafP)return;rafP=requestAnimationFrame(function(){rafP=0;if(fab.classList.contains("show"))placeClip();});},true);
   function sync(){
-    var on=away&&!DT()&&tab==="feed"&&!app.classList.contains("open")&&!app.classList.contains("hide")&&nav.getClientRects().length>0;
+    var on=(fmode==="clip"||away)&&!DT()&&tab==="feed"&&!app.classList.contains("open")&&!app.classList.contains("hide")&&nav.getClientRects().length>0;
     if(on){
       var lift=fmode==="clip"?96:14;   // sa Clips, itaas para hindi matakpan ang like/comment/share
       var r=nav.getBoundingClientRect();
       if(nav.classList.contains("mini")&&fmode!=="clip")lift=6-r.height;   // kapantay ng bilog, gaya sa reference
       if(fmode==="clip"){placeClip();}   // Clips: nasa ibabaw mismo ng profile icon sa kanan, hindi natatakpan ang buttons
-      else{fab.style.top="";fab.style.left="";fab.style.right="";fab.style.bottom=(window.innerHeight-r.top+lift)+"px";}
+      else{fab.style.opacity="";fab.style.top="";fab.style.left="";fab.style.right="";fab.style.bottom=(window.innerHeight-r.top+lift)+"px";}
       fab.setAttribute("aria-label",fmode==="clip"?"Add a clip":"Create post");
     }
     fab.classList.toggle("show",on);
@@ -13146,7 +13148,7 @@ html.dt .cm-panel .sbar input{flex:1;min-width:0;background:transparent;border:0
 </script>
 <style id="clipsfull">
 /* Clips (phone lang): full-screen na clip, buttons nasa kanan, kita sa itaas ng menu */
-html:not(.dt) .rl{margin:0!important;border-radius:0!important;height:calc(100% - var(--ftop,56px))!important}
+html:not(.dt) .rl{margin:0!important;border-radius:0!important;height:var(--rh,100%)!important;scroll-margin-top:0!important;scroll-snap-stop:always}
 html:not(.dt) .rl video{object-fit:cover!important}
 html:not(.dt) .rl::after{height:55%!important}
 html:not(.dt) .rl .ov{left:16px!important;right:86px!important;bottom:104px!important}
