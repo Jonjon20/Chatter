@@ -22,12 +22,12 @@
 })();</script>
 <title>FriendSpace – Chat, share posts, clips and stories with friends</title>
 <meta name="description" content="FriendSpace is a social app for chatting with friends, group chats, sharing posts, clips and stories. Sign up free.">
-<link rel="canonical" href="https://chatterverse.jonjonsanjose11.workers.dev/">
+<link rel="canonical" href="https://friendspace.social-dev.workers.dev/">
 <meta name="robots" content="index,follow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="FriendSpace">
 <meta property="og:title" content="FriendSpace – Chat, share posts, clips and stories">
 <meta property="og:description" content="Chat with friends, join group chats, and share posts, clips and stories on FriendSpace.">
-<meta property="og:url" content="https://chatterverse.jonjonsanjose11.workers.dev/">
+<meta property="og:url" content="https://friendspace.social-dev.workers.dev/">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#000000">
 <style>
@@ -6825,6 +6825,7 @@ function drawMenu() {
   w.append(friendspaceBannerAd("menu"));
   // Appearance and Privacy & settings were removed from the menu as requested.
   // Keep the dedicated Settings entry as the single route to account settings.
+  const gr = el("div", "mrow"); gr.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.6a6.5 6.5 0 0 1 3.5 5.4"/></svg>'; gr.append(el("span", "mt", "Groups")); gr.onclick = () => { closeMenu(); fsgOpen(); }; w.append(gr);
   const sv0 = el("div", "mrow"); sv0.innerHTML = bmIcon(false); sv0.append(el("span", "mt", "Saved")); sv0.onclick = () => { closeMenu(); openSaved(); }; w.append(sv0);
   const arc = el("div", "mrow"); arc.innerHTML = ARC_ICON; { const na = rooms.filter(isArch).length; arc.append(el("span", "mt", "Archived chats" + (na ? " (" + na + ")" : ""))); } arc.onclick = () => { closeMenu(); openArchived(); }; w.append(arc);
   const mrq = el("div", "mrow"); mrq.innerHTML = MSG_ICON; { const nr = reqRooms("request").length; mrq.append(el("span", "mt", "Message requests" + (nr ? " (" + nr + ")" : ""))); } mrq.onclick = () => { closeMenu(); openMessageRequests(); }; w.append(mrq);
@@ -7104,7 +7105,7 @@ async function openFriendSpaceAI() {
       const { data: sessionData, error: sessionError } = await sb.auth.getSession();
       const accessToken = sessionData?.session?.access_token;
       if (sessionError || !accessToken) throw new Error("Your session expired. Please sign in again.");
-      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
         method: "POST",
         headers: { "Authorization": `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ action: "load" })
@@ -7149,7 +7150,7 @@ async function openFriendSpaceAI() {
         throw new Error("Your session expired. Please sign in again.");
       }
 
-      const response = await fetch("https://chatterverse-media.jonjonsanjose11.workers.dev/api/ai/chat", {
+      const response = await fetch("https://chatterverse-media.social-dev.workers.dev/api/ai/chat", {
         method: "POST",
         signal: controller.signal,
         headers: {
@@ -7199,7 +7200,7 @@ async function openFriendSpaceSupport(container) {
   const setComposer=(enabled)=>{input.disabled=!enabled;send.disabled=!enabled;if(enabled)input.focus();};
   const bubble=(role,text)=>{const b=el("div","cv-ai-bubble "+role);b.textContent=text;transcript.append(b);transcript.scrollTop=transcript.scrollHeight};
   const announceSupportJoined=()=>{if(supportAgentJoined)return;supportAgentJoined=true;bubble("system","A support representative replied. You can now send a message.");};
-  const SUPPORT_WORKER_URL="https://chatterverse-media.jonjonsanjose11.workers.dev";
+  const SUPPORT_WORKER_URL="https://chatterverse-media.social-dev.workers.dev";
   const call=async(action,payload={})=>{
     const {data:sessionData,error:sessionError}=await sb.auth.getSession();
     const accessToken=sessionData?.session?.access_token;
@@ -7792,7 +7793,7 @@ const urls = {}, uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now
 // photo/video it already downloaded, instead of downloading it again after every refresh (that was using up Supabase egress).
 const URL_TTL = 7 * 864e5, URL_KEY = "imgurl:";
 // ---- Media storage: new uploads go to Cloudflare R2 (through the chatterverse-media Worker). Old files stay in Supabase until migrated. ----
-const MEDIA_API = "https://chatterverse-media.jonjonsanjose11.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
+const MEDIA_API = "https://chatterverse-media.social-dev.workers.dev", R2_PUB = "https://pub-0f7697fe43874d44a9d4852d343efdaa.r2.dev";
 const R2_ALL = true;  // set to true AFTER running migrate-to-r2.mjs, so old files are also read from R2
 const isR2 = p => R2_ALL || /(^|\/)r_[^/]*$/.test(p || "");
 const rp = p => p.replace(/([^/]+)$/, "r_$1");
@@ -12076,4 +12077,468 @@ html.dt .lvo .fxp{left:auto;width:320px}
 .lvo .bt .ib{display:flex;align-items:center;justify-content:center;padding:0}
 .lvo .seat.off::before{content:"";width:18px;height:18px;padding:0;background:rgba(0,0,0,.6) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 9V6a3 3 0 0 1 6 0v5m-1 3a3 3 0 0 1-5-2M5 11a7 7 0 0 0 11 5.7M12 18v3M3 3l18 18'/%3E%3C/svg%3E") center/13px no-repeat}
 </style>
+<style id="ctfull">
+/* chat theme: buong DM o group, hindi lang ang listahan ng mensahe */
+html section.main[data-ctheme]{background:var(--ct-bg)!important;--accent:var(--ct-me);--accent-deep:var(--ct-me);--me:var(--ct-me);--pgrad:linear-gradient(var(--ct-me),var(--ct-me))}
+html section.main[data-ctheme]>#msgs,html section.main[data-ctheme]>#typing,html section.main[data-ctheme]>.bar{background:var(--ct-bg)!important}
+html section.main[data-ctheme]>.head,html section.main[data-ctheme]>#f{background:var(--ct-ob)!important;color:var(--ct-ot)!important;--tx:var(--ct-ot);--mut:var(--ct-mut)}
+html section.main[data-ctheme]>.head button,html section.main[data-ctheme]>.head #title{color:var(--ct-ot)!important}
+html section.main[data-ctheme]>#f input,html section.main[data-ctheme]>#f textarea{color:var(--ct-ot)!important;background:transparent!important}
+html section.main[data-ctheme]>#f button:not([type=submit]){background:color-mix(in srgb,var(--ct-me) 16%,transparent)!important;color:var(--ct-me)!important}
+html section.main[data-ctheme]>#f button[type=submit]{background:var(--ct-me)!important;color:#fff!important}
+html section.main[data-ctheme][data-ctheme]>#f button:last-of-type{background:var(--ct-me)!important;color:#fff!important}
+</style>
+<style id="ctfull2">
+html section.main[data-ctheme][data-ctheme]>.head button,html section.main[data-ctheme][data-ctheme]>.head .ib{background:color-mix(in srgb,var(--ct-me) 18%,transparent)!important;color:var(--ct-me)!important;border:0!important}
+html section.main[data-ctheme][data-ctheme]>.head button svg{color:var(--ct-me)!important}
+html section.main[data-ctheme][data-ctheme] #msgs .bub.clog{background:var(--ct-ob)!important;color:var(--ct-ot)!important;border:1px solid color-mix(in srgb,var(--ct-me) 30%,transparent)!important;--mut:var(--ct-mut);--tx:var(--ct-ot)}
+html section.main[data-ctheme][data-ctheme] #msgs .bub.clog button{background:color-mix(in srgb,var(--ct-me) 18%,transparent)!important;color:var(--ct-ot)!important}
+html section.main[data-ctheme][data-ctheme] #msgs .bub button:not(.rplay):not(.vplay){border-color:transparent}
+html section.main[data-ctheme][data-ctheme] #msgs{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ct-me) 55%,transparent) transparent}
+html section.main[data-ctheme][data-ctheme]>.head #title,html section.main[data-ctheme][data-ctheme]>.head .hname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+</style>
+<style id="ctfull3">html.dt section.main[data-ctheme][data-ctheme]{background:linear-gradient(to bottom,var(--pg,var(--bg)) 0 82px,var(--ct-bg) 82px)!important}</style>
+<style id="nodots">/* naka-collapse ang listahan: walang 3 dots sa ibabaw ng picture (gumagana pa ang right-click) */
+html.dt.coll #list .item .rmore,html.dt .coll #list .item .rmore,html.dt .app.open #list .item .rmore{display:none!important}</style>
+<style id="groupsfs">
+#fsg{position:fixed;inset:0;z-index:65;background:var(--pg,var(--bg));color:var(--tx);display:flex;flex-direction:column}
+#fsg>div{width:min(100%,680px);margin:0 auto;box-sizing:border-box}#fsg .gtop{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 8px}#fsg .gtop b{flex:1;font-size:19px}
+#fsg button{font:inherit;cursor:pointer}#fsg .gib{border:1px solid var(--line);background:var(--cd);color:var(--tx);border-radius:999px;min-width:38px;height:38px}
+#fsg .gtabs{display:flex;gap:8px;padding:0 14px 8px}#fsg .gtabs button{border:0;border-radius:999px;padding:8px 16px;background:var(--cd);color:var(--tx);font-weight:700}#fsg .gtabs .on,#fsg .gbtn{background:var(--pgrad,var(--accent));color:#fff}
+#fsg .gbody{flex:1;overflow:auto;padding:8px 14px 30px;display:flex;flex-direction:column;gap:10px}#fsg .gbody>*{flex:none}#fsg .gbody>.gbtn{flex:none;align-self:stretch;min-height:44px}
+#fsg .grow,#fsg .gcard{border:1px solid var(--line);background:var(--cd);color:var(--tx);border-radius:18px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:6px}
+#fsg .grow{flex-direction:row;align-items:center;gap:12px}#fsg .grow small,#fsg .ghd small{display:block;color:var(--mut)}
+#fsg .gav{width:44px;height:44px;flex:none;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:var(--pgrad,var(--accent))}
+#fsg .ghd{display:flex;gap:10px;align-items:center}#fsg .ghd>div:nth-child(2){flex:1}#fsg .gtext{white-space:pre-wrap;overflow-wrap:anywhere}
+#fsg .gcover{height:130px;border-radius:22px;background:var(--pgrad,var(--accent));color:#fff;font-size:54px;font-weight:800;display:flex;align-items:center;justify-content:center}
+#fsg h2{margin:0}#fsg .gacts{display:flex;gap:8px}#fsg .gbtn{border:0;border-radius:999px;padding:11px 18px;font-weight:800;flex:1}#fsg .gbtn.soft{background:var(--cd);color:var(--tx);border:1px solid var(--line)}
+#fsg input,#fsg textarea{font:inherit;background:var(--cd);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:46px}#fsg .gempty{text-align:center;color:var(--mut);padding:30px 10px}
+html.dt #fsg{inset:auto;top:0;bottom:0;right:auto;left:var(--fcx,500px);width:var(--fcw,505px);z-index:66;border-left:1px solid var(--line);border-right:1px solid var(--line)}html.dt #fsg>div{width:100%;max-width:none}html.dt #fsg .gtop{padding-top:16px}html.dt .side #tabs .fsgtab.gon{color:var(--accent)}html.dt:has(#fsg) .side .tabs{--i:5!important}html.dt:has(#fsg) .side #tabs .tab.on{color:var(--mut)!important}html.dt:has(#fsg) .side #tabs .tab.on .fl{display:none!important}html.dt:has(#fsg) .side #tabs .tab.on .ln{display:inline!important}html:not(.dt) .fsgtab{display:none}
+html.dt .side #tabs .fsgtab{position:relative;z-index:1;order:5;display:flex;flex:none;align-items:center;justify-content:flex-start;gap:12px;height:52px;margin:0 4px;padding:0 0 0 10px;border:0;background:none;color:var(--mut);font:inherit;font-size:14px;font-weight:700;white-space:nowrap;text-align:left;cursor:pointer}html.dt .side #tabs .fsgtab span{display:flex;line-height:0}html.dt .side #tabs .fsgtab svg{width:26px;height:26px}html.dt .side #tabs .fsgtab:hover{color:var(--tx)}html.dt .app.coll .side #tabs .fsgtab,html.dt .app.cmo .side #tabs .fsgtab{justify-content:center;gap:0;padding:0;font-size:0}
+#mnu .mw>.fsgm{grid-column:1/-1;border:1px solid var(--line);background:var(--cd);color:var(--tx);border-radius:18px;padding:14px;font:inherit;font-weight:800;text-align:left}
+</style>
+<style id="fsg-desktop-fix">/* desktop nav: the sliding highlight is border-box so it moves exactly one tab (52px) per step. Fixes the Groups highlight sitting ~10px too low. */
+html.dt .side .tabs::before{box-sizing:border-box}
+</style>
+<script>
+(function(){   // Groups (Facebook-style), kulay ayon sa theme
+  var box, tab="you";
+  function h(t,c,x){return el(t,c,x);}
+  function btn(x,c,f){var b=h("button",c,x);b.type="button";b.onclick=f;return b;}
+  function fail(e){if(!box)return;body().replaceChildren(h("div","gempty",/fs_group|schema cache|does not exist/i.test(e.message)?"Groups aren't set up yet. Run groups.sql in Supabase.":e.message));}
+  function body(){return box.querySelector(".gbody");}
+  function frame(title,back){
+    if(!box){box=h("div");box.id="fsg";document.body.appendChild(box);}
+    var nv=document.getElementById("tabs");box.style.left="";
+    if(nv)nv.querySelector(".fsgtab")&&nv.querySelector(".fsgtab").classList.add("gon");
+    var top=h("div","gtop");top.append(btn("←","gib",back),h("b","",title));
+    box.replaceChildren(top,h("div","gbody"));return top;
+  }
+  function close(){if(box){box.remove();box=null;}var g=document.querySelector("#tabs .fsgtab");if(g)g.classList.remove("gon");}
+  document.addEventListener("click",function(e){   // isara kapag lumipat sa ibang tab
+    if(box&&e.target.closest&&e.target.closest("#tabs button:not(.fsgtab)"))close();
+    else if(!box&&window.fsgClose&&document.getElementById("fsg")&&e.target.closest&&e.target.closest("#tabs button:not(.fsgtab)"))fsgClose();
+  },true);
+  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;if(box)return close();var a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);if(!typing&&!document.getElementById("fsgv")&&window.fsgClose&&document.getElementById("fsg"))fsgClose();});   // desktop: Esc closes Groups
+  function av(t){return h("div","gav",(t||"?").slice(0,1).toUpperCase());}
+  function row(g,n){var r=btn("","grow",function(){page(g.id);}),t=h("div");t.append(h("b","",g.name),h("small","",n+" member"+(n===1?"":"s")));r.append(av(g.name),t);return r;}
+  function home(){
+    var top=frame("Groups",close);top.appendChild(btn("+","gib",create));
+    var tabs=h("div","gtabs");[["you","Your groups"],["find","Discover"]].forEach(function(a){tabs.appendChild(btn(a[1],tab===a[0]?"on":"",function(){tab=a[0];home();}));});
+    body().before(tabs);body().appendChild(h("div","gempty","Loading…"));
+    Promise.all([sb.from("fs_groups").select("*").order("created_at",{ascending:false}).limit(100),sb.from("fs_group_members").select("group_id,user_id")]).then(function(r){
+      if(!box)return;var e=r[0].error||r[1].error;if(e)return fail(e);
+      var list=(r[0].data||[]).filter(function(g){var mine=(r[1].data||[]).some(function(m){return m.group_id===g.id&&m.user_id===me.id;});return tab==="you"?mine:!mine;});
+      body().replaceChildren();
+      list.forEach(function(g){body().appendChild(row(g,(r[1].data||[]).filter(function(m){return m.group_id===g.id;}).length));});
+      if(!list.length)body().appendChild(h("div","gempty",tab==="you"?"You haven't joined a group yet.":"No groups to discover yet."));
+    },fail);
+  }
+  function create(){
+    frame("Create group",home);var n=h("input"),a=h("textarea"),msg=h("small");
+    n.placeholder="Group name";n.maxLength=60;a.placeholder="About this group";a.maxLength=500;
+    var go=btn("Create","gbtn",function(){
+      if(n.value.trim().length<3){msg.textContent="Name needs at least 3 characters.";return;}
+      go.disabled=true;
+      sb.from("fs_groups").insert({name:n.value.trim(),about:a.value.trim()}).select().single().then(function(r){if(r.error)return fail(r.error);page(r.data.id);},fail);
+    });
+    body().append(n,a,go,msg);
+  }
+  function page(id){
+    frame("Group",home);
+    Promise.all([sb.from("fs_groups").select("*").eq("id",id).single(),sb.from("fs_group_members").select("user_id,role").eq("group_id",id),sb.from("fs_group_posts").select("*").eq("group_id",id).order("created_at",{ascending:false}).limit(50)]).then(function(r){
+      if(!box)return;var e=r[0].error||r[1].error||r[2].error;if(e)return fail(e);
+      var g=r[0].data,ms=r[1].data||[],ps=r[2].data||[],my=ms.filter(function(m){return m.user_id===me.id;})[0],admin=my&&my.role==="admin";
+      var ids=ms.map(function(m){return m.user_id;}).concat(ps.map(function(p){return p.user_id;}));
+      Promise.resolve(ensureNames(ids)).catch(function(){}).then(function(){if(box)draw(g,ms,ps,my,admin);});
+    },fail);
+  }
+  function who(u){return (typeof names[u]==="string"&&names[u])||"Member";}
+  function draw(g,ms,ps,my,admin){
+    var b=body();box.querySelector(".gtop b").textContent=g.name;b.replaceChildren();
+    var acts=h("div","gacts");
+    var join=btn(my?"Joined ✓":"Join group","gbtn"+(my?" soft":""),function(){
+      if(my&&g.owner===me.id){join.textContent="You own this group";return;}
+      if(my&&join.dataset.sure!=="1"){join.dataset.sure="1";join.textContent="Tap again to leave";return;}
+      var q=my?sb.from("fs_group_members").delete().eq("group_id",g.id).eq("user_id",me.id):sb.from("fs_group_members").insert({group_id:g.id});
+      q.then(function(r){if(r.error)return fail(r.error);page(g.id);},fail);
+    });
+    var inv=btn("Invite","gbtn",function(){
+      var u=location.href.split(/[?#]/)[0]+"?group="+g.id;
+      (navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){inv.textContent="Link copied";},function(){b.appendChild(h("div","gcard",u));});
+    });
+    acts.append(join,inv);
+    b.append(h("div","gcover",g.name.slice(0,1).toUpperCase()),h("h2","",g.name),h("small","","Public group · "+ms.length+" member"+(ms.length===1?"":"s")),acts);
+    var about=h("div","gcard");about.append(h("b","","About"),h("div","",g.about||"No description yet."),h("b","","Admins"),h("div","",ms.filter(function(m){return m.role==="admin";}).map(function(m){return who(m.user_id);}).join(", ")),h("b","","Members"),h("div","",ms.slice(0,30).map(function(m){return who(m.user_id);}).join(", ")));
+    b.appendChild(about);
+    if(my){var t=h("textarea");t.placeholder="Write something…";t.maxLength=2000;var post=btn("Post","gbtn",function(){
+      if(!t.value.trim())return;post.disabled=true;
+      sb.from("fs_group_posts").insert({group_id:g.id,body:t.value.trim()}).then(function(r){if(r.error)return fail(r.error);page(g.id);},fail);
+    });b.append(t,post);}
+    ps.forEach(function(p){
+      var c=h("div","gcard"),hd=h("div","ghd"),n=h("div");n.append(h("b","",who(p.user_id)),h("small","",new Date(p.created_at).toLocaleString()));hd.append(av(who(p.user_id)),n);
+      if(admin||p.user_id===me.id){var d=btn("✕","gib",function(){if(d.dataset.sure!=="1"){d.dataset.sure="1";d.textContent="Delete?";return;}sb.from("fs_group_posts").delete().eq("id",p.id).then(function(r){if(r.error)return fail(r.error);page(g.id);},fail);});hd.appendChild(d);}
+      c.append(hd,h("div","gtext",p.body));b.appendChild(c);
+    });
+    if(!ps.length)b.appendChild(h("div","gempty","No posts yet."));
+  }
+  // mga pasukan: Menu sa phone, sidebar sa desktop
+  function entry(){
+    var nav=document.getElementById("tabs");
+    if(nav&&!nav.querySelector(".fsgtab")){var s=btn("","fsgtab",function(){if(!me)return;if(window.fsgOpen)fsgOpen();else home();});s.innerHTML='<span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="11" r="2"/><circle cx="19" cy="11" r="2"/><path d="M7 20a5 5 0 0 1 10 0M2 19a3.500 3.500 0 0 1 4-3M22 19a3.500 3.500 0 0 0-4-3"/></svg></span>Groups';nav.appendChild(s);}
+    var m=document.querySelector("#mnu .mw");
+    if(m&&!m.querySelector(".fsgm"))m.appendChild(btn("👥 Groups","fsgm",function(){closeMenu();if(me)home();}));
+  }
+  var mn=document.getElementById("mnu");if(mn)new MutationObserver(entry).observe(mn,{childList:true,subtree:true});entry();
+  new MutationObserver(function(){var t=document.querySelector("#tabs .fsgtab");if(t)t.classList.toggle("gon",!!document.getElementById("fsg"));}).observe(document.body,{childList:true});
+  var gid=null;try{gid=new URLSearchParams(location.search).get("group");}catch(e){}
+  if(gid){var n=0,iv=setInterval(function(){if(++n>90)return clearInterval(iv);if(!me)return;clearInterval(iv);try{history.replaceState(null,"",location.pathname);}catch(e){}page(gid);},1000);}
+})();
+</script>
+<!-- FriendSpace Groups -->
+<style>
+#fsg{position:fixed;inset:0;z-index:61;overflow-y:auto;background:var(--bg);padding:env(safe-area-inset-top,0px) 0 calc(24px + env(safe-area-inset-bottom,0px))}
+#fsg .w{max-width:620px;margin:0 auto;padding:0 14px}
+#fsg button{font:inherit;color:inherit;border:0;border-radius:12px;padding:9px 16px;background:var(--bg2);cursor:pointer}
+#fsg button.p{background:#7c3aed;color:#fff;font-weight:700}
+#fsg .h{display:flex;align-items:center;gap:10px;padding:10px 0;position:sticky;top:0;background:var(--bg);z-index:1}
+#fsg .h b{flex:1;font-size:20px}
+#fsg .r{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#fsg .c{background:var(--bg2);border-radius:16px;padding:12px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+#fsg .i{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer}
+#fsg .a{width:48px;height:48px;flex:none;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#7c3aed,#4f46e5)}
+#fsg .cv{height:130px;border-radius:18px;background:linear-gradient(135deg,#7c3aed,#4f46e5)}
+#fsg small{display:block;opacity:.65}
+#fsg input,#fsg textarea{width:100%;box-sizing:border-box;font:inherit;color:inherit;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px;margin:5px 0}
+#fsg .g{flex:1}#fsg .a{background-size:cover}#fsg .cv{background-size:cover;background-position:center}#fsg .cv.s{height:80px;margin-bottom:8px}
+#fsg .gr{display:grid;grid-template-columns:1fr 1fr;gap:10px}#fsg .gr .c{margin:0}#fsg .x{flex-wrap:nowrap;overflow-x:auto}#fsg .x button{white-space:nowrap}
+#fsg .m{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin-top:8px}#fsg .lk{cursor:pointer}#fsg .t,#fsg .cl{white-space:pre-wrap}#fsg .c{white-space:normal}
+#fsg select{width:100%;font:inherit;color:inherit;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px}
+#fsg .pc{margin:0 0 14px;border:1px solid var(--line);border-radius:26px;overflow:hidden;background:var(--cd);padding:14px 0 2px}
+#fsg .pc .ph1{display:flex;gap:10px;align-items:center;padding:0 12px 10px 14px}
+#fsg .pc .pn{flex:1;min-width:0}
+#fsg .pc .l1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 0;margin:-6px 0}
+#fsg .pc .l1 b{font-weight:800}#fsg .pc .l1 .mut{color:var(--mut);font-weight:400}
+#fsg .pc .l2{color:var(--mut);font-size:14px;display:flex;align-items:center;gap:4px}#fsg .pc .l2 span{display:inline-flex;align-items:center}
+#fsg .pc .hx{width:34px;height:34px;border-radius:50%;background:var(--cd2);color:var(--accent,#7c3aed);display:flex;align-items:center;justify-content:center;padding:0;line-height:0}
+#fsg .pc .hx svg{width:18px;height:18px}
+#fsg .pc .pb{padding:2px 16px 12px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#fsg .pc>img,#fsg .pc>video{width:calc(100% - 24px);margin:0 12px;border-radius:20px;max-height:70vh;object-fit:contain;background:#000;display:block}
+#fsg .pc .cn{display:flex;justify-content:space-between;padding:10px 16px 2px;color:var(--mut);font-size:14px}
+#fsg .pc .ac{display:flex;margin:8px 12px 10px;padding:4px;background:var(--cd2);border-radius:18px;gap:2px;border:1px solid color-mix(in srgb,var(--accent,#7c3aed) 22%,var(--line))}
+#fsg .pc .ac button{flex:1 1 auto;min-width:0;background:none;color:var(--mut);border-radius:14px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;padding:9px 0}
+#fsg .pc .ac button.on{color:var(--accent,#7c3aed)}
+#fsg .pc .ac svg{width:22px;height:22px;flex:none}#fsg .pc .ac button span{white-space:nowrap}
+#fsg .pc .fscm{padding:4px 16px 12px}
+/* group composer + comments: same look as the newsfeed */
+#fsg .cmp{margin:0 0 12px;padding:10px 12px;gap:10px;background:var(--cd);border:1px solid var(--line);border-radius:22px;display:flex;align-items:center}
+#fsg .cmp .av{box-shadow:0 0 0 2px var(--cd),0 0 0 3.5px var(--accent,#7c3aed)}
+#fsg .cmp .cph{flex:1;min-width:0;border:0;background:var(--cd2);color:var(--mut);border-radius:16px;padding:10px 16px;font-size:15px;min-height:42px;display:flex;align-items:center;cursor:pointer}
+#fsg .cmp .pi2,#fsg .drf .pi2{width:42px;height:42px;border-radius:14px;background:var(--cd2);color:var(--accent,#7c3aed);display:flex;align-items:center;justify-content:center;padding:0;flex:none;line-height:0}
+#fsg .cmp .pi2 svg,#fsg .drf .pi2 svg{width:26px;height:26px}
+#fsg .drf{margin:0 0 12px;padding:12px;background:var(--cd);border:1px solid var(--line);border-radius:22px;display:flex;flex-direction:column;gap:10px}
+#fsg .drf textarea{margin:0;background:var(--cd2);border:0;border-radius:14px;padding:12px;font-size:16px;resize:none;min-height:96px}
+#fsg .drf .pv{position:relative}
+#fsg .drf .pv img,#fsg .drf .pv video{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:14px;background:#000}
+#fsg .drf .pv .rm{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border-radius:50%;background:#000a;color:#fff;line-height:1}
+#fsg .drf .pv.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#fsg .drf .pv.g .t{position:relative;aspect-ratio:1/1}
+#fsg .drf .pv.g img,#fsg .drf .pv.g video{height:100%;max-height:none}
+#fsg .pc .pcg{cursor:pointer}
+#fsg .rpt{padding:0 14px 6px;font-size:12px;color:var(--mut)}
+#fsg .pc.op{cursor:pointer}
+#fsg .drf .dr{display:flex;align-items:center;gap:8px}#fsg .drf .dr .sp{flex:1}
+#fsg .pc .fscm .cl{background:var(--cd2);border-radius:16px;padding:8px 12px;margin:6px 0;display:flex;gap:6px;align-items:baseline}
+#fsg .pc .fscm .cl button{margin-left:auto;padding:0 8px;background:none;color:var(--mut)}
+#fsg .pc .fscm .fscr{display:flex;gap:8px;align-items:center;margin-top:8px}
+#fsg .pc .fscm .fscr input{margin:0;flex:1;border-radius:16px;background:var(--cd2);border:0}
+#fsgn{position:fixed;left:14px;right:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:70;background:#7c3aed;color:#fff;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700}
+#fsgv{position:fixed;inset:0;z-index:2;background:#000;color:#fff;overflow-y:auto;scroll-snap-type:y mandatory}
+#fsgv .s{position:relative;height:100%;scroll-snap-align:start}#fsgv video{width:100%;height:100%;object-fit:contain}
+#fsgv .o{position:absolute;left:14px;right:80px;bottom:24px;text-shadow:0 1px 4px #000}#fsgv .s>button{position:absolute;right:14px;bottom:24px;color:#fff;background:#0008}
+#fsg #fsgv button.z{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:14px;color:#fff;background:#0008}
+</style>
+<script>
+(() => {
+  let root, tab = "you", sort = "new";
+  const E = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
+  const B = (x, fn, c) => { const b = E("button", c, x); b.type = "button"; b.onclick = async ev => { ev.stopPropagation(); b.disabled = true; try { await fn(); } catch (e) { alert(e.message || "Something went wrong"); } b.disabled = false; }; return b; };
+  const Q = async q => { const {data, error} = await q; if (error) throw error; return data || []; };
+  const from = t => sb.from(t);
+  const D = d => new Date(d).toLocaleString([], {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
+  const add = (p, ...c) => (p.append(...c.filter(Boolean)), p);
+  const div = (c, ...k) => add(E("div", c), ...k);
+  const card = (...k) => div("c", ...k), none = x => card(E("div", null, x));
+  const shell = (title, back, ...extra) => { if (!root) { root = E("div"); root.id = "fsg"; document.body.append(root); } const w = div("w", div("h", B("←", back), E("b", null, title), ...extra)); root.replaceChildren(w); root.scrollTop = 0; return w; };
+  const close = () => { root && root.remove(); root = null; };
+  const load = async (box, fn) => { try { await fn(); } catch (e) { box.append(none("Couldn't load: " + (e.message || e) + " (did you run the new SQL?)")); } };
+  const names = async ids => ids.length ? Object.fromEntries((await Q(from("profiles").select("id,username").in("id", [...new Set(ids)]))).map(p => [p.id, p.username])) : {};
+  const av = (t, url) => { const a = E("div", "a", url ? "" : (t || "?")[0].toUpperCase()); if (url) a.style.backgroundImage = `url("${encodeURI(url)}")`; return a; };
+  const row = (title, sub, url, fn, ...end) => { const r = div("i", av(title, url), div("g", E("b", null, title), E("small", null, sub)), ...end); r.onclick = fn; return r; };
+  const tabs = (list, cur, pick) => div("r x", ...list.map(([k, l]) => B(l, () => pick(k), cur === k ? "p" : "")));
+  const field = (ph, val, max, rows) => { const f = E(rows ? "textarea" : "input"); f.placeholder = ph; f.value = val || ""; f.maxLength = max; if (rows) f.rows = rows; return f; };
+  const file = accept => { const f = E("input"); f.type = "file"; f.accept = accept; return f; };
+  const upload = async f => { if (f.size > 20e6) throw new Error("Files can be up to 20 MB."); const path = me.id + "/" + crypto.randomUUID() + "." + f.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, ""); const {error} = await sb.storage.from("fs-groups").upload(path, f); if (error) throw error; return sb.storage.from("fs-groups").getPublicUrl(path).data.publicUrl; };
+  const share = async (title, url) => { if (navigator.share) await navigator.share({title, url}).catch(() => {}); else { await navigator.clipboard.writeText(url); alert("Link copied."); } };
+  const link = (g, p) => location.origin + location.pathname + "?group=" + g.id + (p ? "&post=" + p.id : "");
+
+  // likes + comments for a set of posts
+  async function extras(posts) {
+    const ids = posts.map(p => p.id);
+    const [likes, coms] = ids.length ? await Promise.all([Q(from("fs_group_likes").select("*").in("post_id", ids)), Q(from("fs_group_comments").select("*").in("post_id", ids).order("created_at", {ascending: true}))]) : [[], []];
+    let reps = [], saves = [];
+    if (ids.length) { const [a, b] = await Promise.all([from("fs_group_reposts").select("*").in("post_id", ids), from("fs_group_saves").select("*").in("post_id", ids).eq("user_id", me.id)]); window.fsgNoExt = !!(a.error || b.error); reps = a.data || []; saves = b.data || []; }
+    posts.forEach(p => { p.likes = likes.filter(l => l.post_id === p.id); p.coms = coms.filter(c => c.post_id === p.id); p.reps = reps.filter(r => r.post_id === p.id); p.saved = saves.some(x => x.post_id === p.id); });
+    return names(posts.map(p => p.user_id).concat(coms.map(c => c.user_id)));
+  }
+  const score = p => p.likes.length + 2 * p.coms.length;
+  const sorters = {new: (a, b) => b.created_at.localeCompare(a.created_at),
+    recent: (a, b) => (b.coms.at(-1) || b).created_at.localeCompare((a.coms.at(-1) || a).created_at),
+    top: (a, b) => score(b) - score(a),
+    rel: (a, b) => (score(b) + 1) / (1 + (Date.now() - new Date(b.created_at)) / 864e5) - (score(a) + 1) / (1 + (Date.now() - new Date(a.created_at)) / 864e5)};
+
+  const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>';
+  function postCard(p, g, who, admin, member, redraw, openName, openPost, full) {
+    const uid = p.user_id, nm = who[uid] || "User", c = E("div", "pc");
+    const guard = fn => async ev => { if (ev && ev.stopPropagation) ev.stopPropagation(); try { await fn(); } catch (e) { alert(e.message || "Something went wrong"); } };
+    // header: avatar, name, time + audience icon, "..." menu (same layout as a newsfeed post)
+    const h = E("div", "ph1"), n = E("div", "pn"), l1 = E("div", "l1"), l2 = E("div", "l2");
+    const av0 = typeof avatar === "function" ? avatar(uid, nm[0].toUpperCase(), "fa") : av(nm);
+    av0.style.cursor = "pointer"; av0.onclick = e => { e.stopPropagation(); openName(uid); };
+    const nb = E("b", null, nm); nb.style.cursor = "pointer"; nb.onclick = () => openName(uid); l1.append(nb);
+    const vb = typeof verifiedBadge === "function" ? verifiedBadge(uid) : null; if (vb) l1.append(vb);
+    if (p.featured) l1.append(E("span", "mut", " · ★ Featured"));
+    if (p.guide) l1.append(E("span", "mut", " · 📘 " + p.guide));
+    const gl = E("span"); gl.innerHTML = g.privacy === "private" ? FI.friends : FI.globe; gl.title = g.privacy === "private" ? "Private group" : "Public group";
+    l2.append(E("span", null, (typeof agoS === "function" ? agoS(p.created_at) : D(p.created_at)) + " ·"), gl);
+    n.append(l1, l2);
+    const mb = E("button", "hx"); mb.type = "button"; mb.innerHTML = FI.dots;
+    mb.onclick = e => {
+      e.stopPropagation();
+      const it = [["↗ Share post", guard(() => share(g.name, link(g, p)))]];
+      if (g.privacy !== "private") it.push(["＋ Add to your story", guard(() => toStory(p, g))]);
+      if (admin) {
+        it.push([p.featured ? "☆ Remove from featured" : "★ Feature post", guard(async () => { await Q(from("fs_group_posts").update({featured: !p.featured}).eq("id", p.id)); redraw(); })]);
+        it.push(["📘 Guide name…", guard(async () => { const t = prompt("Guide name (leave blank to remove):", p.guide || ""); if (t === null) return; await Q(from("fs_group_posts").update({guide: t.trim().slice(0, 60) || null}).eq("id", p.id)); redraw(); })]);
+      }
+      if (admin || uid === me.id) it.push(["Delete post", guard(async () => { if (!confirm("Delete this post?")) return; await Q(from("fs_group_posts").delete().eq("id", p.id)); redraw(); }), "red"]);
+      popMenu(mb, it);
+    };
+    h.append(av0, n, mb); c.append(h);
+    // text + media
+    if (p.body) c.append(typeof mEl === "function" ? mEl("pb", p.body, "profile") : E("div", "pb", p.body));
+    const urls = Array.isArray(p.media_urls) && p.media_urls.length > 1 ? p.media_urls : (p.media ? [p.media] : []);
+    if (p.media_type === "video" && p.media) { const m = E("video"); m.src = p.media; m.controls = true; m.playsInline = true; m.preload = "metadata"; c.append(m); }
+    else if (urls.length > 1) {
+      const gr = E("div", "pcg n" + Math.min(urls.length, 4));
+      urls.slice(0, 4).forEach((u, i) => { const cc = E("div", "pcc"), im = E("img"); im.src = u; im.alt = ""; im.loading = "lazy"; cc.append(im); if (i === 3 && urls.length > 4) cc.append(E("div", "pcm", "+" + (urls.length - 4))); cc.onclick = e => { e.stopPropagation(); if (typeof openViewer === "function") openViewer(urls.map(u => ({url: u, postId: p.id})), i, {plain: true}); }; gr.append(cc); });
+      c.append(gr);
+    } else if (urls.length) { const m = E("img"); m.src = urls[0]; m.alt = ""; m.loading = "lazy"; m.style.cursor = "zoom-in"; m.onclick = e => { e.stopPropagation(); if (typeof openViewer === "function") openViewer([{url: urls[0], postId: p.id}], 0, {plain: true}); }; c.append(m); }
+    // comments (inline list, toggled by the Comment button / comment count)
+    const list = div("fscm"); list.hidden = !full;
+    p.coms.forEach(x => list.append(div("cl", E("b", null, who[x.user_id] || "User"), E("span", null, " " + x.body), (admin || x.user_id === me.id) && B("×", async () => { await Q(from("fs_group_comments").delete().eq("id", x.id)); redraw(); }))));
+    if (member) { const t = field("Write a comment...", "", 1000); list.append(div("fscr", t, B("Send", async () => { if (!t.value.trim()) return; await Q(from("fs_group_comments").insert({post_id: p.id, body: t.value.trim()})); redraw(); }, "p"))); }
+    // counts row
+    const liked = p.likes.some(l => l.user_id === me.id), nL = p.likes.length, nC = p.coms.length, nR = p.reps.length, reped = p.reps.some(r => r.user_id === me.id);
+    if (nL || nC || nR) {
+      const cn = E("div", "cn"), a1 = E("span", null, [nL ? "❤️ " + nL : "", nR ? "🔁 " + nR : ""].filter(Boolean).join("  ")), b1 = E("span", null, nC ? nC + (nC === 1 ? " comment" : " comments") : "");
+      b1.style.cursor = "pointer"; b1.onclick = () => { list.hidden = !list.hidden; }; cn.append(a1, b1); c.append(cn);
+    }
+    // action row: Like / Comment / Share
+    const ac = E("div", "ac");
+    const act = (icon, label, fn, on) => { const b = E("button", on ? (label === "Reposted" ? "rpon" : "on") : ""); b.type = "button"; b.innerHTML = icon + "<span>" + label + "</span>"; b.onclick = guard(fn); return b; };
+    ac.append(
+      act(liked ? FI.heartOn : FI.heart, "Like", async () => { if (!member) return alert("Join the group first."); await Q(liked ? from("fs_group_likes").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_likes").insert({post_id: p.id})); redraw(); }, liked),
+      act(FI.cmt, "Comment", async () => { list.hidden = !list.hidden; }),
+      act(typeof RPI !== "undefined" ? RPI : "🔁", reped ? "Reposted" : "Repost", async () => { if (!member) return alert("Join the group first."); await Q(reped ? from("fs_group_reposts").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_reposts").insert({post_id: p.id})); redraw(); }, reped),
+      act(typeof bmIcon === "function" ? bmIcon(p.saved) : "🔖", p.saved ? "Saved" : "Save", async () => { await Q(p.saved ? from("fs_group_saves").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_saves").insert({post_id: p.id})); redraw(); }, p.saved));
+    if (openPost && !full) { c.classList.add("op"); c.onclick = ev => { if (ev.target.closest("button,a,input,textarea,video,img,.cn,.ac,.hx,.fa,.pn b,.fscm,.pcg")) return; openPost(p.id); }; }
+    c.append(ac, list);
+    return c;
+  }
+
+  async function toStory(p, g) {
+    if (!confirm("Share to your story? Anyone who can view your story will see it.")) return;
+    let f;
+    if (p.media) { const x = await (await fetch(p.media)).blob(); f = new File([x], "story." + p.media.split(".").pop(), {type: x.type}); }
+    else { const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const k = c.getContext("2d"); k.fillStyle = "#4f46e5"; k.fillRect(0, 0, 1080, 1920); k.fillStyle = "#fff"; k.textAlign = "center"; k.font = "bold 56px sans-serif";
+      let line = "", y = 700; for (const word of p.body.slice(0, 280).split(/\s+/)) { if (k.measureText(line + word).width > 920) { k.fillText(line, 540, y, 940); line = ""; y += 80; } line += word + " "; } k.fillText(line, 540, y, 940);
+      const x = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9)); f = new File([x], "story.jpg", {type: "image/jpeg"}); }
+    if (await postMedia(f, "From group: " + g.name, "story", "public")) alert("Shared to your story.");
+  }
+
+  // full-screen swipeable Clips of one group
+  function viewer(list, who, g) {
+    const v = E("div"); v.id = "fsgv";
+    list.forEach(p => { const x = E("video"); x.src = p.media; x.loop = true; x.playsInline = true; x.preload = "metadata"; x.onclick = () => x.paused ? x.play() : x.pause();
+      v.append(div("s", x, div("o", E("b", null, who[p.user_id] || "User"), E("div", null, p.body)), B("↗", () => share(g.name, link(g, p))))); });
+    const io = new IntersectionObserver(es => es.forEach(e => { const x = e.target.querySelector("video"); if (e.intersectionRatio > .6) x.play().catch(() => {}); else x.pause(); }), {root: v, threshold: [0, .6, 1]});
+    v.append(B("×", () => { io.disconnect(); v.remove(); }, "z")); root.append(v); v.querySelectorAll(".s").forEach(n => io.observe(n));
+  }
+
+  async function home() {
+    const w = shell("Groups", close, B("＋ Create", () => form(), "p"));
+    const body = E("div"); w.append(tabs([["you", "For you"], ["mine", "Your groups"], ["disc", "Discover"]], tab, k => { tab = k; home(); }), body);
+    await load(body, async () => {
+      const [groups, joined, invites, counts] = await Promise.all([Q(from("fs_groups").select("*").order("created_at", {ascending: false}).limit(100)), Q(from("fs_group_members").select("*").eq("user_id", me.id)), Q(from("fs_group_invites").select("*").eq("to_user", me.id)), Q(from("fs_group_members").select("group_id"))]);
+      const mem = Object.fromEntries(joined.map(m => [m.group_id, m])), mine = groups.filter(g => mem[g.id]).sort((a, b) => mem[b.id].pinned - mem[a.id].pinned), others = groups.filter(g => !mem[g.id]);
+      const posts = mine.length ? await Q(from("fs_group_posts").select("*").in("group_id", mine.map(g => g.id)).order("created_at", {ascending: false}).limit(60)) : [];
+      const size = g => counts.filter(x => x.group_id === g.id).length;
+      const mineRow = g => { const n = posts.filter(p => p.group_id === g.id && p.user_id !== me.id && p.created_at > mem[g.id].seen_at).length;
+        return row(g.name, n ? n + " new posts" : "No new posts", g.icon, () => page(g.id), B(mem[g.id].pinned ? "📌" : "📍", async () => { await Q(from("fs_group_members").update({pinned: !mem[g.id].pinned}).eq("group_id", g.id).eq("user_id", me.id)); home(); })); };
+      const grid = arr => div("gr", ...arr.map(g => { const cv = div("cv s"); if (g.cover) cv.style.backgroundImage = `url("${encodeURI(g.cover)}")`;
+        const c = card(cv, E("b", null, g.name), E("small", null, g.privacy === "private" ? "🔒 Private group" : "Public group · " + size(g) + " members"), B(g.privacy === "private" ? "Request" : "Join", async () => { if (g.privacy === "private") return page(g.id); await Q(from("fs_group_members").insert({group_id: g.id})); page(g.id); }, "p")); c.onclick = () => page(g.id); return c; }));
+      invites.forEach(v => { const g = groups.find(x => x.id === v.group_id); if (g && !mem[g.id]) body.append(row(g.name, "You're invited", g.icon, () => page(g.id), B("×", async () => { await Q(from("fs_group_invites").delete().eq("group_id", g.id).eq("to_user", me.id)); home(); }))); });
+      if (tab === "mine") add(body, ...mine.map(mineRow), !mine.length && none("You don't have a group yet."));
+      else if (tab === "disc") {
+        const find = field("Search groups", "", 60), out = E("div");
+        const show = () => { const f = others.filter(g => g.name.toLowerCase().includes(find.value.toLowerCase())); out.replaceChildren(f.length ? grid(f) : none("No results found.")); };
+        find.oninput = show; add(body, find, E("h3", null, "Suggested for you"), out); show();
+      } else {
+        if (mine.length) add(body, E("h3", null, "Your groups"), ...mine.slice(0, 3).map(mineRow));
+        const who = await extras(posts);
+        if (posts.length) body.append(E("h3", null, "Recommended for you"));
+        posts.slice(0, 20).forEach(p => { const g = mine.find(x => x.id === p.group_id); add(body, E("small", "lk", g.name), postCard(p, g, who, false, true, home, () => page(g.id))); });
+        if (others.length) add(body, E("h3", null, "Suggested for you"), grid(others.slice(0, 4)));
+      }
+    });
+  }
+
+  // create or edit
+  function form(g) {
+    const w = shell(g ? "Edit group" : "Create group", () => g ? page(g.id, "about") : home());
+    const n = field("Group name (3–60)", g?.name, 60), a = field("About", g?.about, 500, 4), ru = field("Group rules (one rule per line)", g?.rules, 2000, 5), tg = field("Tags (e.g. IT, Gaming)", g?.tags, 200), ic = file("image/*"), cv = file("image/*"), pv = E("select");
+    pv.add(new Option("🌐 Public", "public")); pv.add(new Option("🔒 Private", "private")); pv.value = g?.privacy || "public"; if (g?.privacy === "private") pv.disabled = true;
+    add(w, n, pv, a, ru, tg, E("small", null, "Group icon"), ic, E("small", null, "Cover photo"), cv, E("small", null, "A private group can't be changed back to public. Photo and video links can still be opened by anyone who has them."),
+      B(g ? "Save" : "Create group", async () => {
+        if (n.value.trim().length < 3) return alert("The name needs at least 3 letters.");
+        const v = {name: n.value.trim(), about: a.value.trim(), rules: ru.value.trim(), tags: tg.value.trim(), privacy: pv.value};
+        if (ic.files[0]) v.icon = await upload(ic.files[0]); if (cv.files[0]) v.cover = await upload(cv.files[0]);
+        const r = await Q((g ? from("fs_groups").update(v).eq("id", g.id) : from("fs_groups").insert(v)).select().single()); page(r.id);
+      }, "p"));
+  }
+
+  async function page(id, view = "posts", uid, focus) {
+    const w = shell("Group", home);
+    await load(w, async () => {
+      const [g] = await Q(from("fs_groups").select("*").eq("id", id)); if (!g) return w.append(none("This group no longer exists."));
+      const [mem, posts] = await Promise.all([Q(from("fs_group_members").select("*").eq("group_id", id).order("joined_at", {ascending: true})), Q(from("fs_group_posts").select("*").eq("group_id", id).order("created_at", {ascending: false}).limit(100))]);
+      const who = {...await names(mem.map(m => m.user_id)), ...await extras(posts)};
+      const my = mem.find(m => m.user_id === me.id), admin = my?.role === "admin", redraw = () => page(id, view, uid), go = (v, u) => page(id, v, u);
+      if (my) from("fs_group_members").update({seen_at: new Date().toISOString()}).eq("group_id", id).eq("user_id", me.id).then(() => {});
+      const person = u => go("user", u);
+      const feed = (box, arr) => add(box, ...arr.map(p => postCard(p, g, who, admin, !!my, redraw, person, pid => go("post", pid))), !arr.length && none("No posts yet."));
+      const cv = div("cv"); if (g.cover) cv.style.backgroundImage = `url("${encodeURI(g.cover)}")`;
+      const acts = div("r");
+      const priv = g.privacy === "private";
+      const invited = !my && (await Q(from("fs_group_invites").select("*").eq("group_id", id).eq("to_user", me.id))).length > 0;
+      const asked = !my && priv && (await Q(from("fs_group_requests").select("*").eq("group_id", id).eq("user_id", me.id))).length > 0;
+      if (!my && (!priv || invited)) acts.append(B("Join group", async () => { await Q(from("fs_group_members").insert({group_id: id})); redraw(); }, "p"));
+      else if (!my) acts.append(B(asked ? "Cancel request" : "Request to join", async () => { await Q(asked ? from("fs_group_requests").delete().eq("group_id", id).eq("user_id", me.id) : from("fs_group_requests").insert({group_id: id})); redraw(); }, asked ? "" : "p"));
+      else if (g.owner !== me.id) acts.append(B("Joined ✓", async () => { if (!confirm("Leave this group?")) return; await Q(from("fs_group_members").delete().eq("group_id", id).eq("user_id", me.id)); redraw(); }));
+      if (my && (!priv || admin)) acts.append(B("＋ Invite", () => go("invite"), "p"));
+      if (view !== "post") add(w, cv, row(g.name, priv ? "🔒 Private group" + (my ? " · " + mem.length + " members" : "") : "🌐 Public group · " + mem.length + " members", g.icon, () => go("about")), acts,
+        tabs([["posts", "Posts"], ["you", "You"], ["photos", "Photos"], ["reels", "Clips"], ["featured", "Featured"], ["guides", "Guides"], ["saved", "Saved"], ["about", "About"], ["members", "Members"]], view, go));
+      if (priv && !my && view !== "about") w.append(none("🔒 Private group. Only members can see the posts and members."));
+      else if (view === "post") { const p = posts.find(x => x.id === uid); w.querySelector(".h b").textContent = "Post"; w.querySelector(".h button").onclick = () => go("posts"); if (p) w.append(postCard(p, g, who, admin, !!my, () => page(id, "post", uid), person, null, true)); else w.append(none("This post is no longer available.")); }
+      else if (view === "saved") { if (window.fsgNoExt) w.append(none("Run the new SQL (group_posts_parity.sql) to enable Save and Repost.")); feed(w, posts.filter(p => p.saved)); }
+      else if (view === "featured") feed(w, posts.filter(p => p.featured));
+      else if (view === "guides") { const gs = posts.filter(p => p.guide); [...new Set(gs.map(p => p.guide))].forEach(n => { w.append(E("h3", null, "📘 " + n)); feed(w, gs.filter(p => p.guide === n).reverse()); }); if (!gs.length) w.append(none("No guide yet. Admins can create one from a post.")); }
+      else if (view === "posts") {
+        if (my) {
+          let ms = [];
+          const cmp = E("div", "cmp"), ph = E("div", "cph", "Write something…"), gi = E("button", "pi2"), fi = file("image/*,video/*"); fi.multiple = true;
+          const drf = E("div", "drf"), t = field("Write something…", "", 2000, 4), pv = E("div", "pv"), dr = E("div", "dr"), pi2 = E("button", "pi2");
+          fi.style.display = "none"; drf.style.display = "none"; gi.type = pi2.type = "button"; gi.setAttribute("aria-label", "Add photo or video"); pi2.setAttribute("aria-label", "Add photo or video");
+          gi.innerHTML = pi2.innerHTML = (typeof FI !== "undefined" && FI.photo) || "🖼";
+          const me0 = who[me.id] || (typeof names !== "undefined" && names[me.id]) || "?";
+          cmp.append(typeof avatar === "function" ? avatar(me.id, me0[0].toUpperCase(), "fa") : av(me0), ph, gi);
+          const paint = () => { pv.replaceChildren(); pv.className = "pv" + (ms.length > 1 ? " g" : ""); ms.forEach((m, i) => { const w1 = E("div", "t"); const x = E(m.type.startsWith("video") ? "video" : "img"); x.src = URL.createObjectURL(m); if (x.tagName === "VIDEO") { x.controls = true; x.playsInline = true; } const rm = E("button", "rm", "✕"); rm.type = "button"; rm.onclick = () => { ms.splice(i, 1); fi.value = ""; paint(); }; w1.style.position = "relative"; w1.append(x, rm); pv.append(w1); }); };
+          const open = () => { cmp.style.display = "none"; drf.style.display = ""; t.focus(); };
+          const shut = () => { drf.style.display = "none"; cmp.style.display = ""; t.value = ""; ms = []; fi.value = ""; paint(); };
+          ph.onclick = open; gi.onclick = () => fi.click(); pi2.onclick = () => fi.click();
+          fi.onchange = () => { const fl = [...fi.files]; fi.value = ""; if (!fl.length) return; const vid = fl.find(f => f.type.startsWith("video"));
+            if (vid) ms = [vid]; else { ms = ms.filter(f => !f.type.startsWith("video")).concat(fl.filter(f => f.type.startsWith("image"))).slice(0, 10); } open(); paint(); };
+          add(dr, pi2, E("span", "sp"), B("Cancel", shut), B("Post", async () => { if (!t.value.trim() && !ms.length) return;
+            const urls = []; for (const f of ms) urls.push(await upload(f));
+            const row0 = {group_id: id, body: t.value.trim(), media: urls[0] || null, media_type: ms.length ? (ms[0].type.startsWith("video") ? "video" : "image") : null};
+            if (urls.length > 1) row0.media_urls = urls;
+            const r = await from("fs_group_posts").insert(row0);
+            if (r.error) { if (urls.length > 1 && /media_urls/.test(r.error.message || "")) { delete row0.media_urls; await Q(from("fs_group_posts").insert(row0)); alert("Only the first photo was saved. Run group_posts_parity.sql to enable multiple photos."); } else throw r.error; }
+            redraw(); }, "p"));
+          add(drf, t, pv, dr); add(w, cmp, drf, fi);
+        }
+        const find = field("Search in group", "", 60), sel = E("select"), out = E("div");
+        [["rel", "Most relevant"], ["recent", "Recent activity"], ["new", "New posts"], ["top", "Top posts"]].forEach(([k, l]) => sel.add(new Option(l, k, false, k === sort)));
+        const show = () => { sort = sel.value; const q = find.value.toLowerCase(); out.replaceChildren(); feed(out, posts.filter(p => p.body.toLowerCase().includes(q)).sort(sorters[sort])); };
+        find.oninput = show; sel.onchange = show; add(w, find, sel, out); show();
+      } else if (view === "you") feed(w, posts.filter(p => p.user_id === me.id));
+      else if (view === "photos") feed(w, posts.filter(p => p.media_type === "image"));
+      else if (view === "reels") { const v = posts.filter(p => p.media_type === "video"); if (v.length) w.append(B("▶ Watch full screen", () => viewer(v, who, g), "p")); feed(w, v); }
+      else if (view === "about") {
+        const hist = my ? await Q(from("fs_group_history").select("*").eq("group_id", id).order("changed_at", {ascending: false})) : [];
+        const adm = mem.filter(m => m.role === "admin"), today = posts.filter(p => new Date(p.created_at).toDateString() === new Date().toDateString()).length, week = mem.filter(m => Date.now() - new Date(m.joined_at) < 6048e5).length;
+        add(w, card(E("h3", null, "About"), E("div", "t", g.about || "No description yet."), E("div", null, priv ? "🔒 Private: only members can see the posts and members." : "🌐 Public: anyone who is logged in can see the members and the posts."), E("div", null, "👁 Visible: anyone can find this group."), E("div", null, "🕘 Created on " + D(g.created_at)), g.tags && E("div", null, "🏷 " + g.tags)),
+          hist.length > 0 && card(E("h3", null, "Group history"), ...hist.map(h => E("div", null, h.old_name + " → " + h.new_name + " · " + D(h.changed_at)))),
+          card(E("h3", null, "Group rules from the admins"), ...(g.rules || "").split("\n").filter(Boolean).map((r, i) => E("div", null, i + 1 + ". " + r)), !g.rules && E("small", null, "No rules yet.")),
+          card(E("h3", null, "Group activity"), E("div", null, today + " new posts today"), E("div", null, mem.length + " total members (+" + week + " this week)")),
+          card(E("h3", null, "Admins"), ...adm.map(m => row(who[m.user_id] || "User", "Admin", null, () => person(m.user_id)))),
+          g.owner === me.id && div("r", B("Edit group", () => form(g)), B("Delete group", async () => { if (!confirm("Delete this group and all its posts?")) return; await Q(from("fs_groups").delete().eq("id", id)); home(); })));
+      } else if (view === "members") {
+        const find = field("Search members", "", 60), out = E("div");
+        if (admin && priv) { const reqs = await Q(from("fs_group_requests").select("*").eq("group_id", id)), n = await names(reqs.map(x => x.user_id));
+          if (reqs.length) w.append(E("h3", null, "Join requests"), ...reqs.map(x => row(n[x.user_id] || "User", "Wants to join", null, null,
+            B("Approve", async () => { await Q(from("fs_group_members").insert({group_id: id, user_id: x.user_id})); redraw(); }, "p"),
+            B("×", async () => { await Q(from("fs_group_requests").delete().eq("group_id", id).eq("user_id", x.user_id)); redraw(); })))); }
+        const show = () => out.replaceChildren(...mem.filter(m => (who[m.user_id] || "").toLowerCase().includes(find.value.toLowerCase())).map(m => row(who[m.user_id] || "User", m.role === "admin" ? "Admin" : "Member", null, () => person(m.user_id))));
+        find.oninput = show; add(w, find, out); show();
+      } else if (view === "user") {
+        const m = mem.find(x => x.user_id === uid), theirs = posts.filter(p => p.user_id === uid), said = posts.flatMap(p => p.coms).filter(c => c.user_id === uid);
+        add(w, card(av(who[uid]), E("h3", null, who[uid] || "User"), E("small", null, m ? "Member since " + D(m.joined_at) : "No longer a member"), m?.role === "admin" && E("div", null, "⭐ Admin"),
+          admin && m && uid !== me.id && uid !== g.owner && B("Remove member", async () => { if (!confirm("Remove this member?")) return; await Q(from("fs_group_members").delete().eq("group_id", id).eq("user_id", uid)); go("members"); })));
+        feed(w, theirs); add(w, E("h3", null, "Comments"), ...said.map(c => card(E("div", "t", c.body), E("small", null, D(c.created_at)))));
+      } else if (view === "invite") {
+        const [fr, sent] = await Promise.all([Q(from("friendships").select("*").eq("status", "accepted")), Q(from("fs_group_invites").select("*").eq("group_id", id))]);
+        const ids = fr.filter(f => f.requester === me.id || f.addressee === me.id).map(f => f.requester === me.id ? f.addressee : f.requester).filter(x => !mem.some(m => m.user_id === x)), n = await names(ids);
+        const find = field("Search for people", "", 60), out = E("div");
+        const show = () => { const f = ids.filter(x => (n[x] || "").toLowerCase().includes(find.value.toLowerCase())); out.replaceChildren(...f.map(x => { const done = sent.some(s => s.to_user === x); const b = B(done ? "Invited" : "Invite", async () => { await Q(from("fs_group_invites").insert({group_id: id, to_user: x})); sent.push({to_user: x}); show(); }, done ? "" : "p"); b.disabled = done; return row(n[x] || "User", "Friend", null, null, b); })); if (!f.length) out.append(none("No friends to invite.")); };
+        find.oninput = show; add(w, B("↗ Share group", () => share(g.name, link(g))), find, out); show();
+      }
+      if (focus) { const p = posts.find(x => x.id === focus); if (p) w.querySelector(".h").after(postCard(p, g, who, admin, !!my, redraw, person, null, true)); }
+    });
+  }
+
+  window.fsgOpen = home;
+  window.fsgClose = close;
+  let seen = 0;
+  setInterval(async () => {
+    if (typeof me === "undefined" || !me || document.hidden) return;
+    const {data} = await sb.from("fs_group_invites").select("group_id").eq("to_user", me.id); const n = data ? data.length : 0;
+    if (n > seen && !document.getElementById("fsgn")) { const t = B("👥 You have " + n + " group invite" + (n === 1 ? "" : "s") + ". View", () => { t.remove(); tab = "you"; home(); }); t.id = "fsgn"; document.body.append(t); setTimeout(() => t.remove(), 8000); }
+    seen = n;
+  }, 30000);
+  const qs = new URLSearchParams(location.search), gid = qs.get("group");
+  if (gid) { let n = 0; const t = setInterval(() => { if (typeof me !== "undefined" && me) { clearInterval(t); page(gid, "posts", null, qs.get("post")); } else if (++n > 120) clearInterval(t); }, 500); }
+})();
+</script>
 </body></html>
