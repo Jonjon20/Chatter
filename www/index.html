@@ -7212,7 +7212,9 @@ async function openFriendSpaceAI() {
   const KEY = "fs_ai_" + me.id;
   const stored = () => { try { const a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const store = list => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(-100))); } catch (e) {} };
-  const remember = (role, content) => store(stored().concat({role, content}));
+  const remember = (role, content) => { const list = stored().concat({role, content}).slice(-60), at = Date.now(); store(list); try { localStorage.setItem(KEY + "_at", at); } catch (e) {} saveS("ai_hist", {at, list}); };
+  const cloud = S.ai_hist;   // mas bago ang nasa account: iyon ang gamitin
+  if (cloud && Array.isArray(cloud.list) && cloud.at > Number((() => { try { return localStorage.getItem(KEY + "_at"); } catch (e) { return 0; } })() || 0)) { store(cloud.list); try { localStorage.setItem(KEY + "_at", cloud.at); } catch (e) {} }
   const bottom = () => { transcript.scrollTop = transcript.scrollHeight; };
   const tool = (icon, label, fn) => { const b = el("button", "ai-tool", icon); b.type = "button"; b.title = label; b.setAttribute("aria-label", label); b.onclick = fn; return b; };
   const copy = async t => { try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { await appPrompt("Copy", "Select the text and copy it.", t); } };
@@ -7306,7 +7308,9 @@ async function openFriendSpaceSupport(container) {
   composer.append(input,send); panel.append(head,transcript,composer,status); container.replaceChildren(panel); input.focus();
   let conversationId=null,busy=false,waiting=false,humanMode=false,lastSeen=0,supportAgentJoined=false;
   const setComposer=(enabled)=>{input.disabled=!enabled;send.disabled=!enabled;if(enabled)input.focus();};
-  const bubble=(role,text)=>{const b=el("div","cv-ai-bubble "+role);b.textContent=text;transcript.append(b);transcript.scrollTop=transcript.scrollHeight};
+  let history=[],restoring=false;
+  const keep=()=>saveS("ai_support",{list:history.slice(-60),id:conversationId,human:humanMode,waiting,seen:lastSeen});
+  const bubble=(role,text)=>{const b=el("div","cv-ai-bubble "+role);b.textContent=text;transcript.append(b);transcript.scrollTop=transcript.scrollHeight;if(!restoring){history.push({role,text});if(history.length>1)keep();}};
   const announceSupportJoined=()=>{if(supportAgentJoined)return;supportAgentJoined=true;bubble("system","A support representative replied. You can now send a message.");};
   const SUPPORT_WORKER_URL="https://chatterverse-media.social-dev.workers.dev";
   const call=async(action,payload={})=>{
@@ -7333,6 +7337,8 @@ async function openFriendSpaceSupport(container) {
     status.textContent="Waiting for a support representative.";setComposer(false);
   };
   bubble("bot","Hi! I'm the FriendSpace AI Assistant. Ask me about profiles, posts, messages, privacy, settings, or using the app. If you would like to speak with a person, just tell me here.");
+  const old=S.ai_support;   // ibalik ang dating usapan
+  if(old&&Array.isArray(old.list)&&old.list.length>1){restoring=true;transcript.replaceChildren();old.list.forEach(m=>bubble(m.role,m.text));restoring=false;history=old.list.slice();conversationId=old.id||null;humanMode=!!old.human;waiting=!!old.waiting;lastSeen=old.seen||0;supportAgentJoined=history.some(m=>m.role==="system");if(waiting){setComposer(false);status.textContent="Waiting for a support representative.";}}
   const submit=async()=>{
     const message=input.value.trim();if(!message||busy||waiting)return;
     busy=true;setComposer(false);bubble("user",message);input.value="";
@@ -7348,10 +7354,10 @@ async function openFriendSpaceSupport(container) {
         status.textContent=r.ai_configured===false?"AI support is temporarily unavailable. You can request human support.":(r.ai_fallback?"AI is temporarily busy. You can try again or request human support.":"");
       }
     }catch(e){status.textContent=e.message||"Couldn't connect. Please try again.";if(!input.value)input.value=message;}   // keep what they typed so they can just tap Send again
-    finally{busy=false;if(!waiting)setComposer(true);}
+    finally{busy=false;if(!waiting)setComposer(true);if(history.length>1)keep();}
   };
   send.onclick=submit;input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit();}});
-  const timer=setInterval(async()=>{if(!panel.isConnected){clearInterval(timer);return;}if(!conversationId)return;try{const r=await call("get_messages",{conversation_id:conversationId});for(const m of r.messages||[]){const id=Number(m.id)||0;if(id>lastSeen){lastSeen=id;if(m.sender_role==="support"){announceSupportJoined();bubble("bot",m.body);waiting=false;status.textContent="Support replied. You can send a message.";setComposer(true);}}}if(r.status==="closed"){waiting=true;setComposer(false);status.textContent="This support conversation is closed.";}}catch(e){status.textContent=e.message||"Unable to refresh support messages.";}},5000);
+  const timer=setInterval(async()=>{if(!panel.isConnected){clearInterval(timer);return;}if(!conversationId)return;try{const r=await call("get_messages",{conversation_id:conversationId});for(const m of r.messages||[]){const id=Number(m.id)||0;if(id>lastSeen){lastSeen=id;if(m.sender_role==="support"){announceSupportJoined();bubble("bot",m.body);waiting=false;status.textContent="Support replied. You can send a message.";setComposer(true);keep();}}}if(r.status==="closed"){waiting=true;setComposer(false);status.textContent="This support conversation is closed.";}}catch(e){status.textContent=e.message||"Unable to refresh support messages.";}},5000);
 }
 
 function setDetail(it, row) {
