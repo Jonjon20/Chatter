@@ -5664,11 +5664,51 @@ async function mediaBlob(path, url) {
   if (!navigator.onLine) throw new Error("No internet connection");
   throw new Error("Couldn't copy this file to your story. Please try again later.");
 }
+// Draws a whole post (author, caption and up to 4 photos, "+N" for the rest) as one 9:16 picture, so a post with several photos shows all of them in the story.
+async function postCardCanvas(p, imgs, total) {
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const k = c.getContext("2d");
+  const g = k.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1b1740"); g.addColorStop(1, "#0b0b12"); k.fillStyle = g; k.fillRect(0, 0, W, H);
+  const author = (typeof names !== "undefined" && names[p.user_id]) || "Someone";
+  // header: avatar initial, author, caption
+  k.fillStyle = "#6d5efc"; k.beginPath(); k.arc(96, 130, 56, 0, Math.PI * 2); k.fill();
+  k.fillStyle = "#fff"; k.textAlign = "center"; k.textBaseline = "middle"; k.font = "bold 56px sans-serif"; k.fillText(author.trim().charAt(0).toUpperCase() || "?", 96, 134);
+  k.textAlign = "left"; k.font = "bold 52px sans-serif"; k.fillText(author.slice(0, 26), 180, 112);
+  k.fillStyle = "#b8b6d6"; k.font = "34px sans-serif"; k.fillText("shared a post", 180, 160);
+  k.textBaseline = "alphabetic"; k.fillStyle = "#fff"; k.font = "46px sans-serif";
+  let y = 290, lines = 0, line = "";
+  const words = String(p.body || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  for (let i = 0; i < words.length && lines < 4; i++) {
+    const t = line ? line + " " + words[i] : words[i];
+    if (k.measureText(t).width > 960 && line) { k.fillText(lines === 3 && i < words.length ? line.slice(0, -1) + "…" : line, 60, y); y += 62; lines++; line = words[i]; } else line = t;
+  }
+  if (line && lines < 4) { k.fillText(line, 60, y); y += 62; }
+  // photo grid
+  const top = Math.max(y + 30, 400), area = {x: 30, y: top, w: W - 60, h: H - top - 150}, gap = 14, n = Math.min(imgs.length, 4), cells = [];
+  const half = (a, b) => (a - gap) / 2;
+  if (n === 1) cells.push([area.x, area.y, area.w, area.h]);
+  else if (n === 2) { const h2 = half(area.h); cells.push([area.x, area.y, area.w, h2], [area.x, area.y + h2 + gap, area.w, h2]); }
+  else if (n === 3) { const hb = Math.round(area.h * .56), ht = area.h - hb - gap, w2 = half(area.w); cells.push([area.x, area.y, area.w, hb], [area.x, area.y + hb + gap, w2, ht], [area.x + w2 + gap, area.y + hb + gap, w2, ht]); }
+  else { const w2 = half(area.w), h2 = half(area.h); [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([cx, cy]) => cells.push([area.x + cx * (w2 + gap), area.y + cy * (h2 + gap), w2, h2])); }
+  cells.forEach(([x, yy, w, h], i) => {
+    k.save(); k.beginPath(); if (k.roundRect) k.roundRect(x, yy, w, h, 28); else k.rect(x, yy, w, h); k.clip();
+    const b = imgs[i], sc = Math.max(w / b.width, h / b.height), dw = b.width * sc, dh = b.height * sc; k.drawImage(b, x + (w - dw) / 2, yy + (h - dh) / 2, dw, dh);
+    if (i === 3 && (total || imgs.length) > 4) { k.fillStyle = "rgba(0,0,0,.55)"; k.fillRect(x, yy, w, h); k.fillStyle = "#fff"; k.textAlign = "center"; k.textBaseline = "middle"; k.font = "bold 120px sans-serif"; k.fillText("+" + ((total || imgs.length) - 4), x + w / 2, yy + h / 2); }
+    k.restore();
+  });
+  k.fillStyle = "#8f8cb8"; k.textAlign = "center"; k.textBaseline = "alphabetic"; k.font = "bold 40px sans-serif"; k.fillText("FriendSpace", W / 2, H - 70);
+  return c;
+}
 async function feedPostToStory(p) {
   if (!(await appConfirm("Share to your story?", "Anyone who can view your story will see it.", "Share"))) return;
   try {
     let f;
-    if (p.media_path) {
+    const photoPaths = p.media_type === "video" ? [] : postAllPaths(p);
+    if (photoPaths.length > 1) {   // several photos: one picture of the whole post
+      const got = (await Promise.all(photoPaths.slice(0, 6).map(async path => { try { return await createImageBitmap(await mediaBlob(path)); } catch (e) { return null; } }))).filter(Boolean);
+      if (!got.length) throw new Error("Couldn't copy this file to your story. Please try again later.");
+      const cv = await postCardCanvas(p, got, photoPaths.length);
+      const x = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)); f = new File([x], "story.jpg", {type: "image/jpeg"});
+    } else if (p.media_path) {
       const x = await mediaBlob(p.media_path); f = new File([x], "story." + p.media_path.split(".").pop(), {type: x.type || (p.media_type === "video" ? "video/mp4" : "image/jpeg")});
     } else {
       const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const k = c.getContext("2d"); k.fillStyle = "#4f46e5"; k.fillRect(0, 0, 1080, 1920); k.fillStyle = "#fff"; k.textAlign = "center"; k.font = "bold 56px sans-serif";
