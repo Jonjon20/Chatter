@@ -5146,9 +5146,9 @@ async function doPost() {
 // ----- stories (kind = "story", visible for 24 hours) -----
 function pickStory() {
   const {body} = sheet("Add story");
-  const item = (label, fn) => { const x = el("button", "cmrow", label); x.type = "button"; x.onclick = () => { closeSheet(); fn(); }; body.append(x); };
-  item(LF("🖼  Photo or video", "🖼  Photo o video"), pickStoryFiles);
-  item("✏️  Text story", textStory);
+  const item = (svg, label, hint, fn) => { const x = el("button", "cmrow"), chip = el("span", "cmi"), tx = el("span", "cml"); x.type = "button"; chip.innerHTML = svg; tx.append(el("b", null, label), el("small", null, hint)); x.append(chip, tx); x.onclick = () => { closeSheet(); fn(); }; body.append(x); };
+  item('<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>', LF("Photo or video", "Photo o video"), LF("Pick from your gallery", "Pumili sa gallery mo"), pickStoryFiles);
+  item('<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', "Text story", LF("Write on a colored background", "Magsulat sa may kulay na background"), textStory);
 }
 function pickStoryFiles() {
   const i = document.createElement("input"); i.type = "file"; i.accept = "image/*,video/*"; i.multiple = true;
@@ -5535,22 +5535,26 @@ function hidePostPanel(c, p) {
   const kids = [...c.childNodes];
   fhide.add(p.id); try { localStorage.setItem("fhide", JSON.stringify([...fhide].slice(-300))); } catch (e) {}
   const box = el("div", "hidp");
-  const row = (icon, label, fn) => { const b = el("button", "hidr"); b.type = "button"; b.innerHTML = icon; b.append(el("span", null, label)); b.onclick = fn; return b; };
-  const rp = row(HP_ICON.rep, "Report post", async () => {
+  const row = (icon, label, hint, fn) => { const b = el("button", "hidr"), chip = el("i", "pmic"), tx = el("span", "pmtx"); b.type = "button"; chip.innerHTML = icon; tx.append(el("b", null, label), el("small", null, hint)); b.append(chip, tx); b.onclick = fn; return b; };
+  const rp = row(HP_ICON.rep, "Report post", LF("Send to the FriendSpace team", "I-report sa FriendSpace team"), async () => {
     if (rp.disabled) return; rp.disabled = true;
-    if (await reportPost(p, "Hidden post")) rp.lastChild.textContent = "Reported"; else rp.disabled = false;
+    if (await reportPost(p, "Hidden post")) rp.querySelector("b").textContent = "Reported"; else rp.disabled = false;
   });
-  const un = row(HP_ICON.un, "Unhide post", () => {
+  const un = row(HP_ICON.un, "Unhide post", LF("Show this post again", "Ipakita ulit ang post"), () => {
     fhide.delete(p.id); try { localStorage.setItem("fhide", JSON.stringify([...fhide].slice(-300))); } catch (e) {}
     c.replaceChildren(...kids);
   });
-  box.append(rp, un); c.replaceChildren(box);
+  const head = el("div", "hidh"); head.append(el("b", null, LF("Post hidden", "Naitago ang post")), el("small", null, LF("You won't see it in your feed.", "Hindi mo na ito makikita sa feed.")));
+  box.append(head, un, rp); c.replaceChildren(box);
 }
 // ---------- 3-dot menu of a post ----------
 const isGone = p => !!(p && (p.archived_at || p.trashed_at));            // archived / in trash: hidden from every feed
 const liveP = L => (L || []).filter(p => !isGone(p));
 const pmI = d => '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
 const PM = {
+  share: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M14 5l7 7-7 7v-4c-6 0-9 2-11 5 0-7 4-11 11-11z"/></svg>',
+  story: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 8v8M8 12h8"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M9 4h6l-1 6 3 4H7l3-4zM12 14v6"/></svg>',
   plus: pmI('<circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>'),
   minus: pmI('<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12h9"/>'),
   report: HP_ICON.rep,
@@ -5621,18 +5625,27 @@ function postMenu(p, c, inProfile, after, anchor) {
   const mine = p.user_id === me.id, nm = names[p.user_id] || "Someone", dt = DT() && anchor;
   if (!mine) msgPolicyFor(p.user_id);
   let body;
-  if (dt) { closePop(); body = el("div", "pop pmpop"); body.id = "pop"; } else body = sheet("Post options").body;
+  if (dt) { closePop(); body = el("div", "pop pmpop"); body.id = "pop"; } else {
+    const r = sheet("Post options"); body = r.body;
+    const tx = el("span", "shtx"); tx.append(el("b", null, "Post options"), el("small", null, mine ? LF("Your post", "Sarili mong post") : LF("Post by " + nm, "Post ni " + nm)));
+    r.t.className = "shwho"; r.t.replaceChildren(avatar(p.user_id, nm[0].toUpperCase(), "sm"), tx);
+  }
   const grp = rows => {
     const g = el("div", "pmgrp");
-    rows.forEach(([ic, label, fn, cls]) => { const b = el("button", "pmrow" + (cls ? " " + cls : "")); b.type = "button"; b.innerHTML = ic; b.append(el("span", null, label)); b.onclick = e => { e.stopPropagation(); if (dt) closePop(); else closeSheet(); fn(); }; g.append(b); });
+    rows.forEach(([ic, label, fn, cls, hint]) => { const b = el("button", "pmrow" + (cls ? " " + cls : "")); b.type = "button"; const chip = el("i", "pmic"), tx = el("span", "pmtx"); chip.innerHTML = ic; tx.append(el("b", null, label)); if (hint) tx.append(el("small", null, hint)); b.append(chip, tx); b.onclick = e => { e.stopPropagation(); if (dt) closePop(); else closeSheet(); fn(); }; g.append(b); });
     body.append(g);
   };
+  // same "Share post" / "Add to your story" as group posts (someone else's friends-only post can't be re-shared to a story)
+  const shareRows = () => grp([[PM.share, "Share post", () => sharePost(p), "", LF("Send the link to others", "Ipadala ang link sa iba")],
+    ...(mine || p.visibility !== "friends" ? [[PM.story, "Add to your story", () => feedPostToStory(p), "", LF("Show it in your story", "Ipakita sa story mo")]] : [])]);
   if (mine) {
-    grp([[PM.globe, "Edit privacy", () => editPrivacy(p, after)], [PM.edit, "Edit post", () => editPost(p, after)], ["📌", p.pinned_at ? "Unpin from profile" : "Pin to profile", () => pinPost(p, after)]]);
-    grp([[PM.archive, "Move to archive", () => archivePost(p, after)], [PM.trash, "Move to trash", () => trashPost(p, after), "red"]]);
+    shareRows();
+    grp([[PM.globe, "Edit privacy", () => editPrivacy(p, after), "", LF("Who can see this", "Sino ang pwedeng makakita")], [PM.edit, "Edit post", () => editPost(p, after), "", LF("Change the caption", "Palitan ang caption")], [PM.pin, p.pinned_at ? "Unpin from profile" : "Pin to profile", () => pinPost(p, after), "", p.pinned_at ? LF("Remove from the top of your profile", "Alisin sa taas ng profile mo") : LF("Show at the top of your profile", "Ilagay sa taas ng profile mo")]]);
+    grp([[PM.archive, "Move to archive", () => archivePost(p, after), "mut", LF("Hide from everyone else", "Itago sa iba")], [PM.trash, "Move to trash", () => trashPost(p, after), "red", LF("Deleted after 30 days", "Buburahin pagkalipas ng 30 araw")]]);
   } else {
-    if (!inProfile) grp([[PM.plus, "Interested", () => { try { const k = new Set(JSON.parse(localStorage.getItem("finterest") || "[]")); k.add(p.id); localStorage.setItem("finterest", JSON.stringify([...k].slice(-300))); } catch (e) {} toast("Marked as interested."); }], [PM.minus, "Not interested", () => hidePostPanel(c, p)]]);
-    grp([[PM.report, "Report post", () => reportPost(p)], ...(canMessage(p.user_id) ? [[PM.msg, "Message " + nm, () => { closeProfile(); closePov(); openDM(p.user_id); }]] : [])]);
+    if (!inProfile) grp([[PM.plus, "Interested", () => { try { const k = new Set(JSON.parse(localStorage.getItem("finterest") || "[]")); k.add(p.id); localStorage.setItem("finterest", JSON.stringify([...k].slice(-300))); } catch (e) {} toast("Marked as interested."); }, "", LF("I like posts like this", "Gusto ko ng ganitong post")], [PM.minus, "Not interested", () => hidePostPanel(c, p), "mut", LF("Hide this post", "Itago ang post na ito")]]);
+    shareRows();
+    grp([[PM.report, "Report post", () => reportPost(p), "red", LF("Send to the FriendSpace team", "I-report sa FriendSpace team")], ...(canMessage(p.user_id) ? [[PM.msg, "Message " + nm, () => { closeProfile(); closePov(); openDM(p.user_id); }, "", LF("Send a private message", "Magpadala ng private message")]] : [])]);
   }
   if (dt) {
     document.body.append(body);
@@ -5640,6 +5653,31 @@ function postMenu(p, c, inProfile, after, anchor) {
     const x = Math.min(Math.max(8, a.right - w), innerWidth - w - 8); let y = a.bottom + 6; if (y + h > innerHeight - 8) y = Math.max(8, a.top - h - 6);
     body.style.left = x + "px"; body.style.top = y + "px";
   }
+}
+// Downloads a post's file so it can be re-posted as a story. The files live on another domain (Cloudflare R2), so a plain fetch() fails with "Failed to fetch" when that bucket has no CORS rule, or when the browser kept a copy of the file that has no CORS headers. Try the safe ways in order, and give a clear message instead of a fake "No internet".
+async function mediaBlob(path, url) {
+  if (!url && path) url = await imgUrl(path);
+  const tries = [];
+  if (url) tries.push(() => fetch(url + (url.includes("?") ? "&" : "?") + "cors=" + Date.now(), {mode: "cors", cache: "no-store"}));
+  if (path) tries.push(() => mcall("/o/" + path.split("/").map(encodeURIComponent).join("/")));
+  for (const t of tries) { try { const r = await t(); if (r && r.ok) { const b = await r.blob(); if (b.size) return b; } } catch (e) { console.warn("Story file download failed:", e); } }
+  if (!navigator.onLine) throw new Error("No internet connection");
+  throw new Error("Couldn't copy this file to your story. Please try again later.");
+}
+async function feedPostToStory(p) {
+  if (!(await appConfirm("Share to your story?", "Anyone who can view your story will see it.", "Share"))) return;
+  try {
+    let f;
+    if (p.media_path) {
+      const x = await mediaBlob(p.media_path); f = new File([x], "story." + p.media_path.split(".").pop(), {type: x.type || (p.media_type === "video" ? "video/mp4" : "image/jpeg")});
+    } else {
+      const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const k = c.getContext("2d"); k.fillStyle = "#4f46e5"; k.fillRect(0, 0, 1080, 1920); k.fillStyle = "#fff"; k.textAlign = "center"; k.font = "bold 56px sans-serif";
+      let line = "", y = 700; for (const word of String(p.body || "").slice(0, 280).split(/\s+/)) { if (k.measureText(line + word).width > 920) { k.fillText(line, 540, y, 940); line = ""; y += 80; } line += word + " "; } k.fillText(line, 540, y, 940);
+      const x = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9)); f = new File([x], "story.jpg", {type: "image/jpeg"});
+    }
+    const from = p.user_id === me.id ? "" : "From " + (names[p.user_id] || "Someone");
+    if (await postMedia(f, from, "story", p.visibility === "friends" ? "friends" : "public")) toast("Shared to your story.");
+  } catch (e) { alert(e.message || "Couldn't share to your story."); }
 }
 function editPrivacy(p, after) {
   const {body} = pmSheet("Who can see this post?");
@@ -12706,14 +12744,44 @@ html.dt .side .tabs::before{box-sizing:border-box}
     const mb = E("button", "hx"); mb.type = "button"; mb.innerHTML = FI.dots;
     mb.onclick = e => {
       e.stopPropagation();
-      const it = [["↗ Share post", guard(() => share(g.name, link(g, p), p.id))]];
-      if (g.privacy !== "private") it.push(["＋ Add to your story", guard(() => toStory(p, g))]);
+      const mine = uid === me.id, r = sheet("Post options"), tx = el("span", "shtx");
+      if (typeof DT === "function" && DT()) r.sh.parentNode.classList.add("pmdt");
+      tx.append(el("b", null, "Post options"), el("small", null, (mine ? LF("Your post", "Sarili mong post") : LF("Post by " + nm, "Post ni " + nm)) + " · " + g.name));
+      r.t.className = "shwho"; r.t.replaceChildren(avatar(uid, nm[0].toUpperCase(), "sm"), tx);
+      if (!mine && typeof msgPolicyFor === "function") msgPolicyFor(uid);
+      const svg = d => '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+      const grp = rows => {
+        if (!rows.length) return; const box = el("div", "pmgrp");
+        rows.forEach(([ic, label, hint, fn, cls]) => { const b = el("button", "pmrow" + (cls ? " " + cls : "")), chip = el("i", "pmic"), t = el("span", "pmtx"); b.type = "button"; chip.innerHTML = ic; t.append(el("b", null, label), el("small", null, hint)); b.append(chip, t); b.onclick = ev => { ev.stopPropagation(); closeSheet(); fn(); }; box.append(b); });
+        r.body.append(box);
+      };
+      const hp = {id: "g" + p.id, user_id: uid, body: p.body};
+      if (!mine) grp([
+        [PM.plus, "Interested", LF("I like posts like this", "Gusto ko ng ganitong post"), () => { try { const k = new Set(JSON.parse(localStorage.getItem("finterest") || "[]")); k.add(hp.id); localStorage.setItem("finterest", JSON.stringify([...k].slice(-300))); } catch (er) {} toast("Marked as interested."); }],
+        [PM.minus, "Not interested", LF("Hide this post", "Itago ang post na ito"), () => hidePostPanel(c, hp), "mut"]]);
+      const share1 = [[svg('<path d="M14 5l7 7-7 7v-4c-6 0-9 2-11 5 0-7 4-11 11-11z"/>'), "Share post", LF("Send the link to others", "Ipadala ang link sa iba"), guard(() => share(g.name, link(g, p), p.id))]];
+      if (g.privacy !== "private") share1.push([svg('<circle cx="12" cy="12" r="9.5"/><path d="M12 8v8M8 12h8"/>'), "Add to your story", LF("Show it in your story", "Ipakita sa story mo"), guard(() => toStory(p, g))]);
+      grp(share1);
+      const manage = [];
+      if (mine) manage.push([PM.edit, "Edit post", LF("Change the text", "Palitan ang text"), guard(async () => {
+        const v = await appPrompt("Edit post", "", p.body || ""); if (v === null) return;
+        if (!v.trim() && !p.media) return toast("A post needs text or a photo/video.");
+        const rows = await Q(from("fs_group_posts").update({body: v.trim()}).eq("id", p.id).select("id"));
+        if (!rows || !rows.length) return toast("Couldn't edit this post.");
+        redraw();
+      })]);
       if (admin) {
-        it.push([p.featured ? "☆ Remove from featured" : "★ Feature post", guard(async () => { await Q(from("fs_group_posts").update({featured: !p.featured}).eq("id", p.id)); redraw(); })]);
-        it.push(["📘 Guide name…", guard(async () => { const t = prompt("Guide name (leave blank to remove):", p.guide || ""); if (t === null) return; await Q(from("fs_group_posts").update({guide: t.trim().slice(0, 60) || null}).eq("id", p.id)); redraw(); })]);
+        manage.push([svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'), p.featured ? "Remove from featured" : "Feature post", LF("Highlight in this group", "I-highlight sa group"), guard(async () => { await Q(from("fs_group_posts").update({featured: !p.featured}).eq("id", p.id)); redraw(); })]);
+        manage.push([svg('<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>'), "Guide name", LF("Put it in a group guide", "Ilagay sa guide ng group"), guard(async () => { const t = await appPrompt("Guide name", "Leave blank to remove it.", p.guide || ""); if (t === null) return; await Q(from("fs_group_posts").update({guide: t.trim().slice(0, 60) || null}).eq("id", p.id)); redraw(); })]);
       }
-      if (admin || uid === me.id) it.push(["Delete post", guard(async () => { if (!confirm("Delete this post?")) return; await Q(from("fs_group_posts").delete().eq("id", p.id)); redraw(); }), "red"]);
-      popMenu(mb, it);
+      grp(manage);
+      const last = [];
+      if (!mine) {
+        if (typeof canMessage === "function" && canMessage(uid)) last.push([PM.msg, "Message " + nm, LF("Send a private message", "Magpadala ng private message"), () => { closeProfile(); closePov(); close(); openDM(uid); }]);
+        last.push([PM.report, "Report post", LF("Send to the FriendSpace team", "I-report sa FriendSpace team"), () => reportContent("post", hp.id, uid, p.body || "", "Groups > " + g.name, {max: 1000}), "red"]);
+      }
+      if (admin || mine) last.push([PM.trash, "Delete post", LF("Remove it from the group", "Alisin sa group"), guard(async () => { if (!(await appConfirm("Delete this post?", "This cannot be undone.", "Delete"))) return; await Q(from("fs_group_posts").delete().eq("id", p.id)); redraw(); }), "red"]);
+      grp(last);
     };
     if (p.inFeed) {
       const gi = av(g.name, g.icon); gi.style.cssText += ";width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;background-color:#4f46e5;background-size:cover;cursor:pointer";
@@ -12757,19 +12825,20 @@ html.dt .side .tabs::before{box-sizing:border-box}
       act(typeof RPI !== "undefined" ? RPI : "🔁", reped ? "Reposted" : "Repost", async () => { if (!member) return alert("Join the group first."); await Q(reped ? from("fs_group_reposts").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_reposts").insert({post_id: p.id})); redraw(); }, reped),
       act(SHARE_IC, "Share", async () => share(g.name, link(g, p), p.id)),
       act(typeof bmIcon === "function" ? bmIcon(p.saved) : "🔖", p.saved ? "Saved" : "Save", async () => { await Q(p.saved ? from("fs_group_saves").delete().eq("post_id", p.id).eq("user_id", me.id) : from("fs_group_saves").insert({post_id: p.id})); redraw(); }, p.saved));
-    if (openPost && !full) { c.classList.add("op"); c.onclick = ev => { if (ev.target.closest("button,a,input,textarea,video,img,.mnt,.cn,.ac,.hx,.fa,.pn b,.pcg")) return; if (window.getSelection && String(window.getSelection())) return; open(); }; }
+    if (openPost && !full) { c.classList.add("op"); c.onclick = ev => { if (ev.target.closest("button,a,input,textarea,video,img,.mnt,.cn,.ac,.hx,.fa,.pn b,.pcg,.hidp")) return; if (window.getSelection && String(window.getSelection())) return; open(); }; }
     c.append(ac); c.dataset.sk = p.id;
     if (p.inFeed) {   // "🔁 You reposted" gaya ng newsfeed
       const rs = p.reps.filter(r => r.user_id === me.id || (typeof isFriend === "function" && isFriend(r.user_id))).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
       if (rs.length) { const f = rs[0].user_id; c.insertBefore(E("div", "rpt", "🔁 " + (f === me.id ? "You" : (who[f] || "Someone")) + (rs.length > 1 ? " and " + (rs.length - 1) + (rs.length === 2 ? " other" : " others") : "") + " reposted"), c.firstChild); }
     }
+    if (!full && fhide.has("g" + p.id)) hidePostPanel(c, {id: "g" + p.id, user_id: uid, body: p.body});
     return c;
   }
 
   async function toStory(p, g) {
     if (!confirm("Share to your story? Anyone who can view your story will see it.")) return;
     let f;
-    if (p.media) { const x = await (await fetch(p.media)).blob(); f = new File([x], "story." + p.media.split(".").pop(), {type: x.type}); }
+    if (p.media) { const x = await mediaBlob(p.media_path || null, p.media); f = new File([x], "story." + p.media.split(".").pop(), {type: x.type || "image/jpeg"}); }
     else { const c = document.createElement("canvas"); c.width = 1080; c.height = 1920; const k = c.getContext("2d"); k.fillStyle = "#4f46e5"; k.fillRect(0, 0, 1080, 1920); k.fillStyle = "#fff"; k.textAlign = "center"; k.font = "bold 56px sans-serif";
       let line = "", y = 700; for (const word of p.body.slice(0, 280).split(/\s+/)) { if (k.measureText(line + word).width > 920) { k.fillText(line, 540, y, 940); line = ""; y += 80; } line += word + " "; } k.fillText(line, 540, y, 940);
       const x = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9)); f = new File([x], "story.jpg", {type: "image/jpeg"}); }
@@ -13771,4 +13840,96 @@ setInterval(() => {
   document.addEventListener("fullscreenchange",relayout);
 })();
 </script>
+<style id="sheet-redesign">
+:root{--shbg:#f4f3fa;--shcd:#fff;--shic:#ede7fe;--shfg:#6d28d9}
+:root[data-theme="dark"]{--shbg:#18191b;--shcd:#26272b;--shic:#33264f;--shfg:#c4b5fd}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--shbg:#18191b;--shcd:#26272b;--shic:#33264f;--shfg:#c4b5fd}}
+body .sheetbg:not(.fullp):not(.cm-sheet)>.sheet{background:var(--shbg)}
+body .sheetbg:not(.fullp):not(.cm-sheet)>.sheet:not(.acts)>.sh{justify-content:flex-start;gap:12px;padding:22px 66px 14px 18px;font-size:19px;font-weight:800;min-height:72px}
+body .sheetbg:not(.fullp):not(.cm-sheet)>.sheet>.sh>button{right:14px;width:36px;height:36px;border-radius:50%;padding:0;font-size:16px;background:var(--shcd);box-shadow:0 1px 6px rgba(60,40,120,.16)}
+.sh .shwho{display:flex;align-items:center;gap:12px;min-width:0;text-align:left}
+.sh .shwho>.av{flex:none;width:46px;height:46px;box-shadow:0 0 0 2px var(--shbg),0 0 0 4px var(--shfg)}
+.sh .shtx{display:flex;flex-direction:column;min-width:0}.sh .shtx small{font-size:13px;font-weight:400;color:var(--mut)}
+body .sheetbg:not(.fullp):not(.cm-sheet)>.sheet>.sbody{padding:0 14px 16px}
+/* menu rows become cards */
+body .sheet .pmgrp{background:var(--shcd);border-radius:22px;padding:4px 0;margin:0 0 12px;box-shadow:0 2px 12px rgba(60,40,120,.08)}
+body .sheetbg:not(.fullp):not(.cm-sheet) .sbody>:is(.cmrow,.pmrow,.crow,.rxwho,.irow){background:var(--shcd);border-radius:0;margin:0;padding:11px 14px;box-sizing:border-box;width:100%}
+body .sheetbg:not(.fullp):not(.cm-sheet) .sbody>:is(.cmrow,.pmrow,.crow,.rxwho,.irow):first-child,body .sheetbg:not(.fullp):not(.cm-sheet) .sbody>:not(.cmrow,.pmrow,.crow,.rxwho,.irow)+:is(.cmrow,.pmrow,.crow,.rxwho,.irow){border-radius:22px 22px 0 0}
+body .sheetbg:not(.fullp):not(.cm-sheet) .sbody>:is(.cmrow,.pmrow,.crow,.rxwho,.irow):not(:has(+:is(.cmrow,.pmrow,.crow,.rxwho,.irow))){border-bottom-left-radius:22px;border-bottom-right-radius:22px}
+body .sheetbg:not(.fullp):not(.cm-sheet) .sbody>:is(.cmrow,.pmrow,.crow,.rxwho,.irow):only-child{border-radius:22px}
+/* icon chips */
+body :is(.sheet,.pmpop) .pmrow{gap:14px;padding:11px 14px}
+body :is(.sheet,.pmpop) .pmic,body .sheet .cmrow .cmi,body .sheet .pmrow>svg{flex:none;display:grid;place-items:center;width:44px;height:44px;box-sizing:border-box;border-radius:15px;background:var(--shic);color:var(--shfg);font-style:normal}
+body .sheet .pmrow>svg{padding:10px}
+body :is(.sheet,.pmpop) .pmic svg{width:23px;height:23px}
+body :is(.sheet,.pmpop) .pmrow.mut .pmic{background:color-mix(in srgb,var(--mut) 16%,transparent);color:var(--mut)}
+body :is(.sheet,.pmpop) :is(.pmrow,.cmrow).red :is(.pmic,.cmi){background:color-mix(in srgb,#e11d48 14%,transparent);color:#e11d48}
+body :is(.sheet,.pmpop) .pmrow.red b{color:#e11d48}
+body :is(.sheet,.pmpop) .pmtx>b,body .sheet .cml>b{font-size:15.5px;font-weight:600}
+body .sheet .cml{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}body .sheet .cml small{font-size:12.5px;font-weight:400;color:var(--mut)}
+body .sheet .pmrow:has(>.pmic)::after,body .sheet .cmrow:has(>.cmi)::after{content:"›";margin-left:auto;font-size:24px;font-weight:400;color:var(--mut);opacity:.6}
+/* attach grid, confirm sheet, hidden-post panel, own-story menu */
+body .sheet .cvplus button{background:var(--shcd);border-radius:20px;padding:14px 4px;box-shadow:0 2px 12px rgba(60,40,120,.08)}
+body .sheet.acts{padding:22px 14px calc(14px + env(safe-area-inset-bottom,0px));gap:10px}
+body .sheet.acts>button{background:var(--shcd);border:0;border-radius:18px}
+body .sheet.acts>button:first-child{color:#e11d48}
+/* own-story menu: same card style; a small centred card on desktop and wide screens */
+body .sv-sheetbg .sv-sheet{background:var(--shbg);border-radius:28px 28px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom,0px))}
+body .sv-sheetbg .sv-grab{background:color-mix(in srgb,var(--mut) 35%,transparent)}
+body .sv-sheet .sv-item{gap:14px;padding:11px 14px;margin:0 0 8px;background:var(--shcd);border-radius:18px}
+body .sv-sheet .sv-item:last-child{margin:0}
+body .sv-sheet .sv-item>svg{box-sizing:border-box;width:44px;height:44px;padding:10px;border-radius:15px;background:var(--shic);color:var(--shfg)}
+body .sv-sheet .sv-t{font-weight:600;font-size:15.5px}body .sv-sheet .sv-s{color:var(--mut)}
+html.dt body .sv-sheetbg{align-items:center}
+html.dt body .sv-sheetbg .sv-sheet{width:min(400px,92%);border-radius:24px;padding:14px;box-shadow:0 14px 44px rgba(0,0,0,.45)}
+html.dt body .sv-sheetbg .sv-grab{display:none}
+@media(min-width:701px){body .sv-sheetbg{align-items:center}body .sv-sheetbg .sv-sheet{width:min(400px,92%);border-radius:24px;padding:14px;box-shadow:0 14px 44px rgba(0,0,0,.45)}body .sv-sheetbg .sv-grab{display:none}}
+/* dialogs and small popup menus */
+body :is(.confirm-card,.ch-confirm,.nmc){background:var(--shbg);border:0;border-radius:28px;padding:24px 18px 18px;box-shadow:0 20px 60px rgba(20,10,50,.4)}
+body :is(.confirm-card,.ch-confirm) :is(h3,p){text-align:center}
+body .confirm-card h3{font-weight:800}
+body .confirm-card input{background:var(--shcd);border-radius:16px}
+body .confirm-actions{justify-content:stretch}
+body .confirm-actions button,body .ch-confirm .ch-actions button{flex:1;border-radius:16px;padding:13px 10px;font-weight:700}
+body .confirm-actions button.gray,body .ch-confirm .ch-cancel{background:var(--shcd);color:var(--tx);border:0}
+body .pop:not(.pmpop){background:var(--shcd);border-radius:20px;padding:6px;min-width:210px;box-shadow:0 12px 36px rgba(20,10,50,.3)}
+body .pop .pi,body .pop .cpi{border-radius:14px;padding:12px 14px;font-weight:600}
+body .pop :is(.pi,.cpi):hover,body .pop :is(.pi,.cpi):active{background:var(--shic)}
+body .pop .cpi{display:flex;align-items:center;gap:12px}
+body .pop .cpi .cmi{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--shic);color:var(--shfg)}
+body .pop :is(.pi,.cpi).red{color:#e11d48}
+body .lvmenu button{border-radius:16px}
+/* comments and full-page menus */
+body .sheetbg:is(.cm-sheet,.fullp,.dtpanel)>.sheet{background:var(--shbg)}
+body .sheetbg:is(.cm-sheet,.fullp,.dtpanel)>.sheet>.sh{font-weight:800}
+body .sheetbg:is(.cm-sheet,.fullp,.dtpanel)>.sheet>.sh>button{width:36px;height:36px;border-radius:50%;padding:0;font-size:16px;background:var(--shcd);box-shadow:0 1px 6px rgba(60,40,120,.16)}
+body .sheetbg:is(.fullp,.dtpanel) .sbody>:is(.cmrow,.irow,.crow,.row){background:var(--shcd);border-radius:18px;margin:0 0 8px;padding:11px 14px}
+body .sheetbg.cm-sheet .sbar{background:var(--shcd);border:0;box-shadow:0 -2px 12px rgba(60,40,120,.08)}
+body .sheetbg.cm-sheet .sbar input{border-radius:22px}
+body .sheet .sbody>.mrow{background:var(--shcd);border-radius:20px;border:0;margin:0 0 10px;padding:12px 14px;gap:12px}
+body .sheet .mrow .mt{flex:1;min-width:0;font-size:15.5px;font-weight:600}body .sheet .mrow .mt .cap{padding:2px 0 0;font-size:12.5px;font-weight:400;text-align:left}
+body .sheet .mrow select{background:var(--shic);color:var(--shfg);border:0;border-radius:12px;padding:9px 8px;font-weight:600}
+body .sheet .sbody>.irow .ic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:14px;background:var(--shic);color:var(--shfg)}
+body .sheet .sbody>.help-intro{padding:4px 8px 12px;margin:0}
+body .sheet .sbody>.pmrow:not(:has(>.pmic,>svg)){padding:15px 18px;font-size:15.5px}
+body .sheet .sbody>.pmrow+.pmrow{border-top:1px solid color-mix(in srgb,var(--mut) 14%,transparent)}
+/* hidden-post panel */
+body .pc .hidp{margin:8px 12px;padding:4px 0;background:var(--shbg);border-radius:24px;overflow:hidden}
+body .pc .hidh{display:flex;flex-direction:column;gap:2px;padding:12px 16px 8px}body .pc .hidh b{font-size:17px;font-weight:800}body .pc .hidh small{font-size:13px;color:var(--mut)}
+body .pc .hidr{gap:14px;width:calc(100% - 16px);margin:0 8px 8px;padding:11px 12px;background:var(--shcd);border-radius:18px}
+body .pc .hidr .pmic{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--shic);color:var(--shfg)}
+body .pc .hidr .pmic svg{width:23px;height:23px}
+body .pc .hidr .pmtx{display:flex;flex-direction:column;gap:2px;min-width:0}body .pc .hidr b{font-size:15.5px;font-weight:600}body .pc .hidr small{font-size:12.5px;font-weight:400;color:var(--mut)}
+body .pc .hidr:last-child .pmic{background:color-mix(in srgb,#e11d48 14%,transparent);color:#e11d48}body .pc .hidr:last-child b{color:#e11d48}
+/* long-press message menu and toasts */
+body #mpop .rxbar{background:var(--shcd);border:0;box-shadow:0 10px 30px rgba(20,10,50,.3)}
+body #mpop .mpa{background:var(--shcd);border:0;border-radius:22px;padding:6px;min-width:200px;box-shadow:0 12px 36px rgba(20,10,50,.3)}
+body #mpop .mpa button{border-radius:16px;padding:11px 12px}
+body #mpop .mpa button:active{background:var(--shic)}
+body #mpop .mpa button>span:first-child{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:var(--shic);color:var(--shfg);font-size:16px}
+body #mpop .mpa button.dng>span:first-child{background:color-mix(in srgb,#e11d48 14%,transparent);color:#e11d48}
+body #mpop:has(.rxbar){background:none;border:0;box-shadow:none;max-height:calc(100vh - 16px);overflow:visible;border-radius:0}
+body .toast,body .stoast{background:#26213a;color:#fff;border:1px solid #ffffff1f;border-radius:18px;padding:12px 18px;font-weight:600;box-shadow:0 10px 30px rgba(20,10,50,.35)}
+body .toast{font-size:14px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+</style>
 </body></html>
