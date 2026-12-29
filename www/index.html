@@ -5977,14 +5977,88 @@ async function mountCmts(p, o) {
 }
 const SHI = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 4l7 7-7 7v-4.2c-5 0-8.5 1.4-11 5.2.8-5.2 4-9.8 11-10.8V4z"/></svg>';
 const SHARE_IC = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M14 4l7 7-7 7v-4.2c-5 0-8.5 1.4-11 5.2.8-5.2 4-9.8 11-10.8V4z"/></svg>';
-// share a newsfeed post or clip with a link that opens it
-async function sharePost(p) {
-  const url = location.origin + location.pathname + "?post=" + encodeURIComponent(p.id), text = (names[p.user_id] || "Someone") + (p.body ? ": " + p.body.slice(0, 120) : " shared a post") + " — on FriendSpace";
-  let ok = false;
-  try { if (navigator.share) { await navigator.share({title: "FriendSpace", text, url}); ok = true; } } catch (e) { if (e && e.name === "AbortError") return; }
-  if (!ok) { try { await navigator.clipboard.writeText(url); toast("Link copied"); ok = true; } catch (e) { await appPrompt("Copy this link", "Select the link and copy it.", url); } }
-  if (ok && window.fsShareBump) window.fsShareBump(p.id);
+// ---------- One share sheet for newsfeed posts, clips and group posts ----------
+(function () { if (document.getElementById("fs-share-css")) return; const st = document.createElement("style"); st.id = "fs-share-css"; st.textContent = `
+.shr{display:flex;flex-direction:column;gap:12px;padding:2px 0 12px}
+.shr-top{display:flex;align-items:center;gap:8px}.shr-top b{flex:1;font-size:.95rem}
+.shr-sb{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--bg2);color:var(--tx);display:grid;place-items:center;cursor:pointer}.shr-sb svg{width:20px;height:20px}
+.shr-q{flex:1;display:none;border:0;background:var(--bg2);color:var(--tx);border-radius:20px;padding:10px 14px;font:inherit;min-width:0}
+.shr-row{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.shr-row::-webkit-scrollbar{display:none}
+.shr-i{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--tx);font:inherit;font-size:.74rem;text-align:center;cursor:pointer;padding:0}
+.shr-i .c{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:1.25rem;position:relative;overflow:hidden}
+.shr-i .c svg{width:26px;height:26px}.shr-i .c .av{width:56px;height:56px;font-size:1.3rem}
+.shr-i .l{width:68px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}
+.shr-i.sent .c::after{content:"✓";position:absolute;inset:0;background:rgba(34,197,94,.92);display:grid;place-items:center;font-size:1.6rem}
+.shr-i.busy{opacity:.5}.shr-i.off{opacity:.45}
+.shr-i:focus-visible{outline:2px solid var(--me);outline-offset:3px;border-radius:12px}
+.shr hr{border:0;border-top:1px solid var(--line);margin:0}.shr-empty{color:var(--mut);font-size:.85rem;padding:10px 2px}
+`; document.head.appendChild(st); })();
+const SHR = {
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+  report: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
+  ban: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
+  story: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>'
+};
+function openShareSheet(o) {
+  const p = o.p || null, kind = o.kind || (p && p.kind === "clip" ? "clip" : "post"), mine = !!(p && p.user_id === me.id);
+  const url = o.url || location.origin + location.pathname + "?post=" + encodeURIComponent(p.id), who = p ? (names[p.user_id] || "Someone") : "";
+  const text = o.text || (p ? who + (p.body ? ": " + p.body.slice(0, 120) : kind === "clip" ? " shared a clip" : " shared a post") + " — on FriendSpace" : (o.title || "FriendSpace") + " — on FriendSpace");
+  const bump = () => { const k = p ? p.id : o.key; if (k && window.fsShareBump) window.fsShareBump(k); };
+  const {sh, body} = sheet("Share"), w = el("div", "shr"); body.append(w);
+  const item = (label, ic, bg, fn, cls) => { const b = el("button", "shr-i" + (cls ? " " + cls : "")), c = el("span", "c"), l = el("span", "l", label); b.type = "button"; c.style.background = bg || "var(--bg2)"; if (!bg) c.style.color = "var(--tx)"; if (typeof ic === "string") { if (ic.startsWith("<")) c.innerHTML = ic; else c.textContent = ic; } else c.append(ic); b.append(c, l); b.onclick = () => fn(b); return b; };
+  // 1) Send to: friends
+  const top = el("div", "shr-top"), q = el("input", "shr-q"), sb = el("button", "shr-sb"), tt = el("b", "", "Send to");
+  q.placeholder = "Search friends"; q.maxLength = 40; sb.type = "button"; sb.innerHTML = SHR.search; sb.setAttribute("aria-label", "Search friends"); top.append(tt, q, sb);
+  const frRow = el("div", "shr-row"); w.append(top, frRow);
+  const ids = [...new Set(fr.filter(f => f.status === "accepted").map(f => f.requester === me.id ? f.addressee : f.requester))];
+  const sent = new Set();
+  const sendTo = async (u, b) => {
+    if (sent.has(u) || b.classList.contains("busy")) return; b.classList.add("busy");
+    try { await sendDmTo(u, text + "\n" + url); sent.add(u); b.classList.add("sent"); bump(); toast("Sent to " + (names[u] || "your friend")); }
+    catch (e) { toast(/CHATTER_STRANGERS_BLOCKED|You can only message friends|friends only/i.test((e && e.message) || "") ? "This person only accepts messages from friends." : "Couldn't send. Please try again."); }
+    b.classList.remove("busy");
+  };
+  const drawFriends = () => {
+    const f = q.value.trim().toLowerCase(); frRow.replaceChildren(); let n = 0;
+    ids.map(u => [u, names[u] || "Friend"]).sort((a, b) => a[1].localeCompare(b[1])).filter(x => !f || x[1].toLowerCase().includes(f)).slice(0, 40).forEach(([u, nm]) => {
+      n++; const b = item(nm, avatar(u, nm[0].toUpperCase(), "md"), "", bb => sendTo(u, bb), sent.has(u) ? "sent" : ""); frRow.append(b);
+    });
+    if (!n) frRow.append(el("div", "shr-empty", ids.length ? "No friends match that." : "Follow people and they will show up here, so you can send posts to them."));
+  };
+  sb.onclick = () => { const on = q.style.display === "block"; q.style.display = on ? "none" : "block"; tt.style.display = on ? "" : "none"; if (!on) q.focus(); else { q.value = ""; drawFriends(); } };
+  q.oninput = drawFriends; drawFriends(); if (ids.length) ensureNames(ids).then(drawFriends).catch(() => {});
+  w.append(el("hr"));
+  // 2) apps and links
+  const apps = el("div", "shr-row");
+  const open = href => { bump(); window.open(href, "_blank", "noopener"); };
+  const enc = encodeURIComponent, canNative = navigator.share && /^https?:$/.test(location.protocol), mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (p && kind !== "group" && (mine || p.visibility !== "friends")) apps.append(item("Repost", RPI, "#f5b301", () => { closeSheet(); postRepost(p, el("button")); }));
+  apps.append(item("Copy link", SHR.link, "#3b6cf6", async () => { try { await navigator.clipboard.writeText(url); toast("Link copied"); bump(); } catch (e) { closeSheet(); await appPrompt("Copy this link", "Select the link and copy it.", url); } }));
+  apps.append(item("Facebook", "f", "#1877f2", () => open("https://www.facebook.com/sharer/sharer.php?u=" + enc(url))));
+  if (mobile) apps.append(item("Messenger", "m", "linear-gradient(135deg,#00b2ff,#a334fa 60%,#ff5c87)", () => { bump(); location.href = "fb-messenger://share/?link=" + enc(url); }));
+  apps.append(item("WhatsApp", "W", "#25d366", () => open("https://wa.me/?text=" + enc(text + "\n" + url))));
+  apps.append(item("Telegram", "T", "#229ed9", () => open("https://t.me/share/url?url=" + enc(url) + "&text=" + enc(text))));
+  if (canNative) apps.append(item("More", SHR.more, "", async () => { try { await navigator.share({title: "FriendSpace", text, url}); bump(); } catch (e) {} }));
+  w.append(apps);
+  // 3) actions on this post
+  const acts = el("div", "shr-row");
+  if (p && !mine) acts.append(item("Report", SHR.report, "", () => { closeSheet(); reportPost(p, kind === "clip" ? "Clip" : undefined); }));
+  if (p && !mine && kind === "post") acts.append(item("Not interested", SHR.ban, "", () => { closeSheet(); hidePost(p); toast("OK. You'll see less like this."); }));
+  if (p && p.media_path) acts.append(item("Download", SHR.down, "", async () => {
+    closeSheet(); toast("Downloading…");
+    try { const b = await mediaBlob(p.media_path), a = document.createElement("a"), href = URL.createObjectURL(b); a.href = href; a.download = "friendspace-" + p.id + "." + (p.media_path.split(".").pop() || "jpg"); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(href), 4000); }
+    catch (e) { toast((e && e.message) || "Couldn't download this file."); }
+  }));
+  if (p && kind !== "group" && (mine || p.visibility !== "friends")) acts.append(item("Add to Story", SHR.story, "", () => { closeSheet(); feedPostToStory(p); }));
+  if (p && kind !== "group") acts.append(item(fsaves[p.id] && fsaves[p.id].size ? "Saved" : "Save", SHR.save, "", () => { closeSheet(); toggleSave(p, el("button")); }));
+  if (acts.children.length) w.append(el("hr"), acts);
 }
+// share a newsfeed post or clip with a link that opens it
+async function sharePost(p) { openShareSheet({p, kind: "post"}); }
 (() => {
   const id = new URLSearchParams(location.search).get("post");
   if (!id || new URLSearchParams(location.search).get("group")) return;
@@ -5997,11 +6071,7 @@ async function sharePost(p) {
     } else if (++n > 120) clearInterval(t);
   }, 500);
 })();
-async function shareClip(p) {
-  const url = location.origin + location.pathname, text = (names[p.user_id] || "Someone") + (p.body ? ": " + p.body : " shared a clip") + " — on FriendSpace";
-  try { if (navigator.share) { await navigator.share({title: "FriendSpace", text, url}); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text + "\n" + url); toast("Link copied"); } catch (e) { await appPrompt("Copy this link", "Select the link and copy it.", url); }
-}
+async function shareClip(p) { openShareSheet({p, kind: "clip"}); }
 async function toggleSave(p, b) {
   if (fsaveOK === false) return alert("Saving isn't set up yet. Run clips_save.sql in the Supabase SQL Editor.");
   if (fsaves[p.id] && fsaves[p.id].size) {
@@ -12534,7 +12604,7 @@ html.dt .side .tabs::before{box-sizing:border-box}
   const field = (ph, val, max, rows) => { const f = E(rows ? "textarea" : "input"); f.placeholder = ph; f.value = val || ""; f.maxLength = max; if (rows) f.rows = rows; return f; };
   const file = accept => { const f = E("input"); f.type = "file"; f.accept = accept; return f; };
   const upload = async f => { if (f.size > 20e6) throw new Error("Files can be up to 20 MB."); const path = me.id + "/" + crypto.randomUUID() + "." + f.name.split(".").pop().toLowerCase().replace(/[^a-z0-9]/g, ""); const {error} = await sb.storage.from("fs-groups").upload(path, f); if (error) throw error; return sb.storage.from("fs-groups").getPublicUrl(path).data.publicUrl; };
-  const share = async (title, url, key) => { let ok = false; if (navigator.share) { try { await navigator.share({title, url}); ok = true; } catch (e) {} } else { await navigator.clipboard.writeText(url); alert("Link copied."); ok = true; } if (ok && key && window.fsShareBump) window.fsShareBump(key); };
+  const share = async (title, url, key) => { if (window.openShareSheet) return openShareSheet({kind: "group", title, url, key}); let ok = false; if (navigator.share) { try { await navigator.share({title, url}); ok = true; } catch (e) {} } else { await navigator.clipboard.writeText(url); alert("Link copied."); ok = true; } if (ok && key && window.fsShareBump) window.fsShareBump(key); };
   const link = (g, p) => location.origin + location.pathname + "?group=" + g.id + (p ? "&post=" + p.id : "");
 
   // likes + comments for a set of posts
