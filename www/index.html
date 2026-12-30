@@ -7121,13 +7121,16 @@ document.querySelectorAll(".tab").forEach(b => b.title = b.textContent.trim());
 function dtSync() {
   const f = $("#feedc"); if (!f || !DT()) return;
   const r = f.getBoundingClientRect(); if (!r.width) return;
-  document.documentElement.style.setProperty("--fcx", Math.round(r.left) + "px");
-  document.documentElement.style.setProperty("--fcw", Math.round(r.width) + "px");
+  let x = r.left, w = r.width; const cs = getComputedStyle(f);
+  if (cs.gridColumnStart === "1") { const pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0; x += pl; w -= pl + pr; }   // Home: buong lapad ang scroll area, nasa gitna ang panel
+  document.documentElement.style.setProperty("--fcx", Math.round(x) + "px");
+  document.documentElement.style.setProperty("--fcw", Math.round(w) + "px");
 }
 try {
   addEventListener("resize", dtSync);
   new MutationObserver(dtSync).observe($("#app"), {attributes: true, attributeFilter: ["class"]});
   new MutationObserver(dtSync).observe($("#list"), {attributes: true, attributeFilter: ["data-t"]});
+  new MutationObserver(dtSync).observe($("#tabs"), {subtree: true, attributes: true, attributeFilter: ["class"]});
   window.addEventListener("dtchange", () => { if (!me) return; feedDirty = true; if (DT()) loadFeed(); render(); dtSync(); });
 } catch (e) {}
 
@@ -8188,6 +8191,40 @@ function drawClipMsg(o, m, g) {
     card.onclick = e => { e.stopPropagation(); openClip([p], 0); };
   });
 }
+// link ng post/clip sa chat -> preview card
+function shareTag(body) {
+  const b = String(body || ""), u = /(?:https?|file):\/\/\S*[?&](?:post|group)=[\w-]+(?:&post=[\w-]+)?/.exec(b); if (!u) return null;
+  const q = new URLSearchParams(u[0].slice(u[0].indexOf("?") + 1)), id = q.get("post"), gid = q.get("group"); if (!id) return null;
+  let text = b.replace(u[0], "").trim(); if (/— on FriendSpace$/.test(text)) text = "";   // awtomatikong teksto ng Share: itago
+  return {id, gid, text};
+}
+function getGroupPost(id) {
+  const k = "g:" + id;
+  if (!(k in ccache)) ccache[k] = sb.from("fs_group_posts").select("*").eq("id", id).maybeSingle().then(async ({data}) => {
+    if (!data) return null; const gr = await sb.from("fs_groups").select("name").eq("id", data.group_id).maybeSingle();
+    return {...data, url: data.media || null, gname: gr.data ? gr.data.name : "Group"}; }, () => null);
+  return ccache[k];
+}
+function drawShareMsg(o, m, g) {
+  const card = el("div", "stcard shmsg", "Loading…"); o.pic.classList.remove("hide"); o.pic.append(card); holdReact(card, o);
+  (g.gid ? getGroupPost(g.id) : getClipPost(g.id)).then(async p => {
+    if (!rows[m.id] || rows[m.id].m !== o.m || !card.isConnected) return;
+    if (!p || ((p.trashed_at || p.archived_at) && p.user_id !== me.id)) { card.textContent = "This content isn't available"; return; }
+    await ensureNames([p.user_id]);
+    const nm = names[p.user_id] || "Someone", vid = p.media_type === "video" && p.url, clip = vid && (p.kind === "clip" || g.gid);
+    const who = el("div", "shwho"); who.append(avatar(p.user_id, nm[0].toUpperCase(), "fa"), el("b", null, g.gid ? nm + " · " + p.gname : nm));
+    let media = null;
+    if (vid) { media = el("video"); media.muted = true; media.playsInline = true; media.preload = "metadata"; media.src = p.url + "#t=0.1"; }
+    else if (p.url) { media = el("img"); media.src = p.url; media.alt = ""; media.onload = () => { if (o.near) $("#msgs").scrollTop = $("#msgs").scrollHeight; }; }
+    card.classList.add(clip ? "clip" : "post");
+    if (clip) card.replaceChildren(media, playBadge(), who);
+    else { const mw = el("div", "shmed"); if (media) { mw.append(media); if (vid) mw.append(playBadge()); }
+      card.replaceChildren(who); if (media) card.append(mw); if (p.body) card.append(el("div", "shcap", p.body)); card.append(el("div", "shapp", "FriendSpace")); }
+    card.onclick = e => { e.stopPropagation(); if (g.gid) window.fsgOpenPost && window.fsgOpenPost(g.gid, g.id); else if (clip) openClip([p], 0); else openPost(p.id, p, 0); };
+    const fw = el("button", "shfw"); fw.type = "button"; fw.innerHTML = SHARE_IC; fw.setAttribute("aria-label", "Forward");
+    fw.onclick = e => { e.stopPropagation(); forward(m); }; o.pic.querySelector(".shfw")?.remove(); o.pic.classList.add("shwrap"); o.pic.append(fw);
+  });
+}
 function drawStoryMsg(o, m, g) {
   const first = t => String(t || "").split(/\s+/)[0], mineMsg = m.user_id === me.id;
   const label = owner => {
@@ -8217,7 +8254,10 @@ function fill(m) {
   if (gone) { o.bub.textContent = "Message taken back"; o.bub.classList.remove("stkb"); o.bub.classList.add("gone"); o.bub.classList.remove("clog"); o.bub.classList.remove("hide"); }
   else {
     o.bub.classList.remove("gone"); o.bub.classList.toggle("clog", !!cl); if (cl) drawCall(o.bub, m, cl); else { const stg = storyTag(m.body), blk = storyReplyBlocked(m), tx = blk ? "" : stg ? stg.text : ctg ? ctg.text : safeMessageText(m.body); const stk = !blk && !stg && !ctg ? stickerTag(m.body) : null, vtg = !blk && !stg && !ctg && !stk && typeof voiceTag === "function" ? voiceTag(m.body) : null; const xel = !blk && !stg && !ctg && !stk && !vtg && typeof extraBubble === "function" ? extraBubble(m.body) : null; if (vtg) { o.bub.replaceChildren(voicePlayer(vtg)); } else if (xel) { o.bub.replaceChildren(xel); } else if (stk) { const sp = el("span", "stk"); if (stk.img) { const im = el("img"); im.src = stk.img; im.alt = stk.emoji; im.draggable = false; sp.append(im); } else sp.textContent = stk.emoji; sp.title = stk.label; o.bub.replaceChildren(sp); } else o.bub.replaceChildren(mentionFrag(tx || "", "menu")); o.bub.classList.toggle("stkb", !!stk); o.bub.classList.toggle("hide", !tx); o.row.classList.toggle("hide", !!blk); }
-    if (ctg) drawClipMsg(o, m, ctg);
+    const shr = !cl && !ctg ? shareTag(m.body) : null;
+    o.pic.classList.remove("shwrap");
+    if (shr) { o.bub.classList.remove("stkb"); o.bub.textContent = shr.text; o.bub.classList.toggle("hide", !shr.text); drawShareMsg(o, m, shr); }
+    if (ctg) drawShareMsg(o, m, {id: ctg.id, gid: null});
     if (m.image_path && isVid(m.image_path)) {
       o.pic.classList.remove("hide");
       const t = el("div", "mtile"), v = el("video"); v.muted = true; v.playsInline = true; v.preload = "metadata";
@@ -9637,6 +9677,7 @@ const safeMessageText = b => {
   if (/^\s*\[\[\s*call\b/i.test(raw)) return "Call activity";
   if (/^\s*\[\[\s*sys\b/i.test(raw)) return "Group activity";
   if (/^\s*\[\[\s*story\b/i.test(raw)) return "Story reply";
+  { const st = shareTag(raw); if (st) return st.text || "Sent a post"; }
   { const ct = clipTag(raw); if (ct) return "🎬 Clip" + (ct.text ? ": " + ct.text : ""); }
   { const sk = stickerTag(raw); if (sk) return "Sticker " + sk.emoji; }
   if (typeof voiceTag === "function" && voiceTag(raw)) return "🎤 Voice message";
@@ -12140,6 +12181,7 @@ html.dt #feedc .rl>.ytnav button{width:46px;height:46px}
     h.classList.remove("fsnoname");
     if(!w||!DT()||app.classList.contains("fsclips"))return;
     var r=f.getBoundingClientRect(),q=w.getBoundingClientRect();
+    if(f.firstElementChild&&getComputedStyle(f).gridColumnStart==="1")r=f.firstElementChild.getBoundingClientRect();   // panel na nasa gitna, hindi ang buong lapad
     if(q.width&&r.width&&r.right>q.left-8&&r.left<q.right)h.classList.add("fsnoname");
   }
   function later(){if(!t)t=setTimeout(fit,60);}
@@ -12186,10 +12228,14 @@ html.dt.fsfull #app.cmo #feedc{width:calc(100% - var(--cmw,380px))}
     }
     nav.style.display=show?"flex":"none";
     if(!show)return;
-    var sd=box.querySelector(".rl>.sd"),q=sd&&sd.getBoundingClientRect(),W=window.innerWidth;
+    var cur=null,best=1e9,W=window.innerWidth,q=null;   // sukatin ang clip na NAKIKITA, hindi ang una sa listahan
+    box.querySelectorAll(".rl").forEach(function(c){var d=Math.abs(c.getBoundingClientRect().top-r.top-14);if(d<best){best=d;cur=c;}});
+    var hb=cur&&cur.querySelector(".sd>button:not(.radd)"),v=cur&&cur.querySelector("video"),b=hb&&hb.getBoundingClientRect(),vr=v&&v.getBoundingClientRect();
+    if(b&&b.width)q={left:b.left,right:b.right};
+    else if(vr&&vr.width)q={left:vr.right+14,right:vr.right+70};   // wala pang buttons: ibase sa gilid ng video
     var x=r.right-76,y="50%";                       // malapad: sa dulong kanan ng column
-    if(q&&r.width<=760){
-      x=q.right+24;                                 // makitid: sa kanan ng mga button, hindi nakapatong
+    if(q){
+      x=q.right+24;                                 // laging: sa kanan ng mga button, hindi nakapatong
       if(x+52>W-12){x=q.left+2;y=Math.max(90,window.innerHeight*.28)+"px";}   // walang puwesto: sa itaas ng mga button
     }
     nav.style.right="auto";nav.style.left=x+"px";nav.style.top=y;
@@ -13082,6 +13128,7 @@ html.dt .side .tabs::before{box-sizing:border-box}
     });
   }
 
+  window.fsgOpenPost = (gid, pid) => page(gid, "posts", null, pid);
   window.fsgOpen = home;
   window.fsgClose = close;
   let seen = 0;
@@ -13647,6 +13694,7 @@ html:not(.dt) body:has(.rl .radd) .cmp.cmp-clip{display:none!important}
     const o = rows[m.id]; if (!o) return;
     if (hidden().includes(String(m.id))) { o.row.style.display = "none"; return; }
     o.bub.querySelectorAll(".lkp").forEach(n => n.remove());
+    if (o.m && typeof shareTag === "function" && shareTag(o.m.body)) return;   // may preview card na
     const link = !m.deleted_at && !/^\[\[/.test(m.body || "") && urlIn(m.body); if (!link) return;
     let u; try { u = new URL(link); } catch (e) { return; }
     const a = el("a", "lkp"), yt = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/))([\w-]{11})/.exec(link);
@@ -13923,6 +13971,74 @@ html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg *,html.dt #fsg .pc>.pcg *,html
 html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac,html.dt #fsg .pc>.ac,html.dt .pov .pvb .pc>.ac{margin-top:8px!important;gap:30px!important}
 html.dt :is(#list,#feedc)[data-t="feed"] .pc>:is(img,video,.pcimg){max-height:560px}
 </style>
+<style id="threadsdt">
+/* DESKTOP lang: newsfeed na parang Threads (avatar sa kaliwa, content sa kanan, patag, 1 line na hati) */
+html.dt :is(#list,#feedc)[data-t="feed"] .pc{padding:16px 22px 10px!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:none!important;box-shadow:none!important;margin:0!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>*:not(.ph1){margin-left:56px!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.rpt{margin-left:56px!important;margin-bottom:6px!important;font-size:13px}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ph1{display:flex!important;align-items:flex-start;gap:12px;padding:0!important;margin:0!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ph1>:first-child{width:44px!important;height:44px!important;flex:none;border-radius:50%!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ph1>:first-child:not(.gwrap) *{border-radius:50%!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ph1>.gwrap>.a{width:44px!important;height:44px!important;border-radius:50%!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc .pn{flex:1;min-width:0;padding-top:2px}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc .pn .l1{display:inline!important;font-size:15px}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc .pn .l2{display:inline-flex!important;flex-wrap:nowrap!important;margin:0 0 0 6px!important;font-size:14px;vertical-align:baseline}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc .pn .l2 svg{display:none}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc .hx{background:none!important;border:0!important;color:var(--mut)}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pb{margin-top:-22px!important;padding:0!important;font-size:15px;line-height:1.45}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>:is(img,video,.pcimg,.pcg,.pcs){width:calc(100% - 56px)!important;margin-top:10px!important;border-radius:14px!important;border:1px solid var(--line);box-sizing:border-box}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>:is(img,video,.pcimg){height:auto;max-height:520px;object-fit:cover}
+/* maraming picture: pahalang na hilera, gaya ng Threads */
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg{display:flex!important;gap:8px;overflow-x:auto;aspect-ratio:auto!important;border:0;border-radius:0!important;background:none;scrollbar-width:thin}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg>*{flex:0 0 auto;height:340px;aspect-ratio:3/4;width:auto;border-radius:14px!important;overflow:hidden;position:relative}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg *{border-radius:14px!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg img,html.dt :is(#list,#feedc)[data-t="feed"] .pc>.pcg video{width:100%;height:100%;object-fit:cover}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.cn{display:none!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac{display:flex!important;justify-content:flex-start!important;gap:6px!important;margin-top:8px!important;margin-left:46px!important;padding:0!important;background:none!important;border:0!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button{flex:none!important;width:auto!important;min-width:0;display:flex;align-items:center;gap:6px;padding:8px 10px!important;border-radius:999px!important;background:none!important;border:0!important;font-size:0!important;color:var(--mut)}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button:hover{background:color-mix(in srgb,var(--tx) 8%,transparent)!important}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button>:not(svg){display:none}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button svg{width:20px;height:20px}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button[data-n]::after{content:attr(data-n);font-size:14px}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button.on{color:#ff3b5c}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button.rpon{color:#16a34a}
+html.dt :is(#list,#feedc)[data-t="feed"] .pc>.ac button:last-child{margin-left:auto!important}
+</style>
+<style id="threadsdt2">
+/* DESKTOP lang, Home feed: scrollbar sa dulo ng window, box na panel gaya ng Threads, walang box ang menu at suggestions */
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) #feedc{grid-column:1/-1!important;position:relative;z-index:1;box-sizing:border-box;padding:0 calc((100% - 600px)/2)!important;background:var(--pg)}
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) .side{pointer-events:none}
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) .side #tabs{pointer-events:auto}
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) #rrail{position:relative;z-index:3;pointer-events:none;grid-column:3}
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) #rrail>*{pointer-events:auto}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>*{background:var(--pg);box-shadow:inset 1px 0 0 var(--line),inset -1px 0 0 var(--line)}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>.ftop{margin-top:84px;padding:0 20px 12px;border-radius:24px 24px 0 0;border-top:1px solid var(--line);position:relative}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>.ftop::before{content:"Home";display:block;text-align:center;font-weight:800;font-size:16px;padding:16px 0 14px;margin:0 -20px 4px;border-bottom:1px solid var(--line)}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>.ftop .cmp{border:0!important;background:none!important;box-shadow:none!important;padding:10px 0 0!important}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>.str{padding:8px 20px 14px;border-bottom:1px solid var(--line)}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>*:last-child{border-radius:0 0 24px 24px;border-bottom:1px solid var(--line);margin-bottom:40px}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>.pc{background:var(--pg)!important}
+html.dt #app:not(.cmo):not(.open):has(#tabs .tab.on[data-t="feed"]):not(:has(#feedc .rl)) #dtbar{z-index:5}
+html.dt .side .tabs{background:none!important;box-shadow:none!important;border:0!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important}
+html.dt #rrail .rrc{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:6px 0 10px!important}
+
+/* iisang kulay lang sa loob ng panel at sa gilid (light at dark) */
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc>*{background:var(--pg)!important}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc .cmp .cph,html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc .cmp .pi2{background:none!important;box-shadow:none!important}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc .cmp .cph{border:1px solid var(--line)!important}
+html.dt #app:not(.fsclips):not(:has(#feedc .rl)) #feedc .cmp .av{box-shadow:0 0 0 2px var(--pg),0 0 0 3.5px var(--accent,#7c3aed)!important}
+html.dt #rrail .rrc .fbtn,html.dt #rrail .rrc button{background:none!important;border:1px solid var(--line)!important}
+html.dt .side .tabs{background:none!important}
+html.dt #dtme,html.dt #dtbar .dtlv{background:none!important;border:1px solid var(--line)!important}
+html.dt #dtbar .dtlv.live::after{border-color:var(--pg)!important}
+
+/* DESKTOP, lahat ng pahina: iisang kulay ng background (dark at light); linya na lang ang naghihiwalay */
+html.dt:root{--cd:var(--pg);--bg2:var(--pg);--bg:var(--pg)}
+html.dt .cm-panel{background:var(--pg)!important}
+html.dt .cm-panel .sbar,html.dt .cm-panel button:not(.sm):not(.lnk):not(.cmore){background:none!important}
+html.dt .cm-panel .sbar{border:1px solid var(--line)!important}
+html.dt body,html.dt #app,html.dt .side,html.dt #feedc,html.dt #rrail,html.dt .main{background:var(--pg)}
+</style>
 <script>
 // a clip that another page is covering stops playing, and continues when it is visible again
 setInterval(() => {
@@ -14041,5 +14157,31 @@ body #mpop .mpa button.dng>span:first-child{background:color-mix(in srgb,#e11d48
 body #mpop:has(.rxbar){background:none;border:0;box-shadow:none;max-height:calc(100vh - 16px);overflow:visible;border-radius:0}
 body .toast,body .stoast{background:#26213a;color:#fff;border:1px solid #ffffff1f;border-radius:18px;padding:12px 18px;font-weight:600;box-shadow:0 10px 30px rgba(20,10,50,.35)}
 body .toast{font-size:14px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+</style>
+<style id="sharecard">
+.stcard.shmsg{display:block;padding:0;height:auto;width:250px;max-width:68vw;background:var(--oth);color:var(--tx);text-align:left;font-size:13px}
+.stcard.shmsg.clip{width:180px;height:300px;background:#111;color:#fff}
+.stcard.shmsg .shwho{display:flex;align-items:center;gap:8px;padding:9px 10px;font-size:13px}.stcard.shmsg .shwho .av{width:30px;height:30px;flex:none;font-size:12px}
+.stcard.shmsg .shwho img{position:static;width:30px;height:30px;border-radius:50%}
+.stcard.shmsg.clip .shwho{position:absolute;left:0;right:0;bottom:0;padding:28px 10px 10px;background:linear-gradient(transparent,#000c)}
+.stcard.shmsg .shmed{position:relative;height:230px;background:#000}.stcard.shmsg .shmed>img,.stcard.shmsg .shmed>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stcard.shmsg .shcap{padding:9px 10px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere}
+.stcard.shmsg .shapp{padding:6px 10px 10px;opacity:.6;font-size:12px}
+.pic.shwrap{display:flex;align-items:center;gap:8px}.row.me .pic.shwrap{flex-direction:row-reverse}
+.pic.shwrap>.shfw{flex:none;width:36px;height:36px;border-radius:50%;border:0;background:var(--oth);color:var(--tx);display:grid;place-items:center;padding:0}
+.pic.shwrap>.shfw svg{width:18px;height:18px}
+</style>
+<style id="clips-pareho">
+html.dt body #feedc .rl>.ov.ov{left:calc(var(--l) + 14px)!important;right:auto!important;width:calc(var(--cw) - 28px)!important;bottom:22px!important;color:#fff!important;text-shadow:0 1px 3px #000!important}
+html.dt body #feedc .rl>.ov.ov .t1{color:#fff!important}
+/* desktop Clips: + button na lang (gaya sa phone); ang "Add a clip" bar ay lalabas lang kapag wala pang clip */
+html.dt body:has(.rl .radd) .cmp.cmp-clip{display:none!important}
+html.dt #feedc .rl .sd .radd{display:flex!important;position:absolute!important;left:50%!important;bottom:calc(100% + 10px)!important;transform:translateX(-50%)!important;width:54px!important;height:54px!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:var(--pgrad,var(--accent,#7c3aed))!important;color:#fff!important;font:300 32px/1 system-ui,sans-serif!important;box-shadow:0 8px 22px rgba(0,0,0,.35)!important;align-items:center;justify-content:center;text-shadow:none!important}
+/* kahit may nakabukas na tab: nasa labas pa rin ng video ang pangalan at caption */
+@container (min-width:521px) and (max-width:760px){
+html.dt #feedc .rl>*{--l:calc((100cqw - var(--cw)) / 2)}
+html.dt #feedc .rl>.ov{left:max(12px,calc(var(--l) - 350px));width:min(330px,calc(var(--l) - 24px));bottom:20px;color:var(--tx);text-shadow:none;overflow-wrap:anywhere}
+html.dt #feedc .rl>.ov .t1{color:var(--tx)}
+}
 </style>
 </body></html>
