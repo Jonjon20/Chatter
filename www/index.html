@@ -11877,6 +11877,30 @@ html:not(.dt) .side #tabs.mini .tab:not(.on){flex-grow:0;padding-left:0;padding-
 html:not(.dt) .side #tabs.mini .tab.on{font-size:0;justify-content:center}
 @media(prefers-reduced-motion:reduce){html:not(.dt) .side #tabs,html:not(.dt) .side #tabs .tab,html:not(.dt) .side #tabs::before{transition:none}}
 </style>
+<style id="glassnav">
+/* From Uiverse.io by mymiamo - https://uiverse.io/mymiamo/yellow-rattlesnake-26
+   MIT License, Copyright (c) mymiamo (Eray Durupınar)
+   Inangkop: glass pill na purple ng FriendSpace para sa #tabs (phone lang). Pareho ang itsura sa dark at light. */
+html:not(.dt) .side #tabs{background:color-mix(in srgb,var(--accent,#7c3aed) 42%,transparent)!important;-webkit-backdrop-filter:blur(12px) saturate(180%) contrast(200%)!important;backdrop-filter:blur(12px) saturate(180%) contrast(200%)!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:0 10px 30px rgba(0,0,0,.08)!important;border-radius:99rem!important;padding:4px 8px!important;gap:8px;box-sizing:border-box}
+html:not(.dt) .side #tabs::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 2px 5px -2px rgba(255,255,255,.4),inset -2px -2px 5px 2px rgba(255,255,255,.4),inset 0 -2px 0 rgba(255,255,255,.2);pointer-events:none;z-index:-1}
+html:not(.dt) .side #tabs::before{top:4px;bottom:4px;left:8px;width:calc((100% - 16px)/5);background:rgba(237,237,237,.6)!important;border:0!important;box-shadow:inset 2px 2px 5px -2px rgba(255,255,255,.4),inset -2px -1px 5px 0 rgba(255,255,255,.4)!important}
+html:not(.dt) .side #tabs.mini::before{width:calc(100% - 16px)}
+html:not(.dt) .side #tabs .tab{border-radius:999rem;-webkit-tap-highlight-color:transparent}
+html:not(.dt) .side #tabs .tab:not(.on){color:rgba(255,255,255,.9)!important}
+html:not(.dt) .side #tabs .tab.on{color:var(--accent-deep,#5b21b6)!important;font-weight:700}
+html:not(.dt) .side #tabs .tab:active{transform:scale(.98)}
+</style>
+<style id="glassnavdt">
+/* From Uiverse.io by mymiamo - https://uiverse.io/mymiamo/yellow-rattlesnake-26
+   MIT License, Copyright (c) mymiamo (Eray Durupınar)
+   Desktop: glass pill na nasa gilid pa rin (patayo), purple ng FriendSpace. */
+html.dt .side #tabs{background:color-mix(in srgb,var(--accent,#7c3aed) 42%,transparent)!important;-webkit-backdrop-filter:blur(12px) saturate(180%) contrast(200%)!important;backdrop-filter:blur(12px) saturate(180%) contrast(200%)!important;border:1px solid rgba(255,255,255,.35)!important;box-shadow:0 10px 30px rgba(0,0,0,.08)!important;border-radius:36px!important;padding:6px 4px!important}
+html.dt .side #tabs::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 2px 5px -2px rgba(255,255,255,.4),inset -2px -2px 5px 2px rgba(255,255,255,.4),inset 0 -2px 0 rgba(255,255,255,.2);pointer-events:none}
+html.dt .side #tabs::before{left:4px!important;right:4px!important;border-radius:999rem!important;background:rgba(237,237,237,.6)!important;border:0!important;box-shadow:inset 2px 2px 5px -2px rgba(255,255,255,.4),inset -2px -1px 5px 0 rgba(255,255,255,.4)!important}
+html.dt .side #tabs .tab,html.dt .side #tabs .fsgtab{border-radius:999rem;color:rgba(255,255,255,.9)!important}
+html.dt .side #tabs .tab.on{color:var(--accent-deep,#5b21b6)!important}
+html.dt .side #tabs .tab:not(.on):hover{background:rgba(255,255,255,.3)}
+</style>
 <script>
 (function(){   // phone only: lumiliit ang nav pag scroll pababa, bumubuka pag pataas
   var nav=document.getElementById("tabs"),list=document.getElementById("list");
